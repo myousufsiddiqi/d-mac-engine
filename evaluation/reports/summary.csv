@@ -1,0 +1,2 @@
+id,category,duration_seconds,requirements_valid,blueprint_valid,prisma_schema_valid,backend_structure_valid,frontend_structure_valid,entity_coverage,deepeval_status,final_success
+PROMPT_01_BLOG,Content Management,66.65,True,True,True,True,True,0.75,ERROR,True

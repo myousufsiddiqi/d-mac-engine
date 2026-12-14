@@ -1,73 +1,153 @@
-# Deterministic Multi-Agent Web Compiler (D-MAC)
+# D-MAC Engine — Deterministic Multi-Agent Web Compiler
 
-An autonomous, 8-agent software engineering pipeline designed to transform unconstrained natural language into production-grade, full-stack web applications.
+[![CI](https://github.com/myousufsiddiqi/d-mac-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/myousufsiddiqi/d-mac-engine/actions/workflows/ci.yml)
+[![Live Showcase](https://img.shields.io/badge/Live%20Showcase-d--mac--engine.vercel.app-10b981?style=flat)](https://d-mac-engine.vercel.app/)
+[![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?style=flat&logo=python&logoColor=white)](https://www.python.org/)
+[![LangGraph](https://img.shields.io/badge/Orchestration-LangGraph%20StateGraph-6366f1?style=flat)](https://langchain-ai.github.io/langgraph/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
-This system operates on a hybrid methodology: utilizing zero-shot AI synthesis to dynamically architect PostgreSQL schemas and Express.js REST APIs from a blank canvas, while enforcing strict UI constraints via AST compiler gates to generate bespoke React/Tailwind interfaces.
+An autonomous multi-agent software compiler that transforms natural-language product specifications into verified, full-stack **React 18 + Express + Prisma + PostgreSQL** web applications—backed by **LangGraph stateful orchestration**, **Pydantic v2 schema contracts**, **3-tier windowed JSX self-healing**, and a **3-phase deterministic QA verifier**.
 
-## 🏗️ System Architecture & Visual Pipeline
+**Live Production Showcase (Read-Only Demo):** [https://d-mac-engine.vercel.app/](https://d-mac-engine.vercel.app/)
+
+---
+
+## System Architecture
 
 ![System Architecture](./System%20Architecture.jpg)
 
-The system utilizes a Directed Acyclic Graph (DAG) architecture via LangGraph, routing payloads between specialized autonomous agents, featuring an in-memory `esbuild` validation gate and ChromaDB episodic memory repair loops.
+D-MAC runs as a **9-node, 7-conditional-edge LangGraph `StateGraph` (Directed Cyclic Graph)** persisted via `SqliteSaver` (`outputs/checkpoints.sqlite`), combining LLM synthesis with strict deterministic compiler gates and a bounded `testing ⇄ repair` self-healing cycle (`max_repairs = 2`).
 
-## 💼 Executive Summary & Unit Economics
+```text
+START
+  └─▶ requirements (RequirementAgent + RequirementSchema)
+        └─▶ planning (PlannerAgent + BlueprintSchema + UXIntent + BlueprintEnhancer)
+              └─▶ database (DatabaseAgent → Prisma 5 schema.prisma)
+                    └─▶ backend (BackendAgent + node -c + ApiContractSchema)
+                          └─▶ frontend (FrontendAgent + 3-Tier JSX Healer + 3,699 Lucide Whitelist)
+                                └─▶ testing (TestingAgent: Static → Build → Live HTTP CRUD)
+                                      ├── FAIL & repair_count < 2 ──▶ repair ──▶ testing
+                                      └── PASS / cap reached ───────▶ launch (Local + Vercel/Supabase) ──▶ END
+  (Any fatal stage failure routes cleanly to failed_end ──▶ END)
+```
 
-* **🚀 Zero-Shot Synthesis:** Generates bespoke frontends and backends dynamically, bypassing rigid template constraints while maintaining structural integrity.
-* **🛡️ Secure by Default:** Autonomously injects `bcryptjs` password hashing and JWT RBAC authentication into every generated application.
-* **📈 Concurrent Execution:** Stateful orchestration layer supports isolated process execution and sandboxed validation.
-* **💰 Token-Optimized Unit Economics:** Eliminates the massive inference overhead typical of monolithic AI coding agents through deterministic AST gating and multi-model tier routing.
+---
 
-**The Multi-Model Cost Advantage:** 
-Traditional autonomous software agents rely on brute-force LLM retry loops using expensive frontier models. D-MAC routes complex architectural reasoning to **Google Gemini 2.5**, offloads high-speed component synthesis to **Groq (Llama-3 70B)**, and catches syntax errors locally via in-memory `esbuild` gates before spending repair tokens—enabling full-stack generation at sub-cent marginal costs (and exactly $0.00 OpEx under standard developer rate-limit tiers).
+## Core Engineering Highlights
 
-## 🧠 System Design & End-to-End Data Flow
+### 1. Stateful Graph Orchestration & Typed Contracts
+* **LangGraph `StateGraph` (`orchestrator/langgraph_workflow.py`):** 9 nodes (`requirements`, `planning`, `database`, `backend`, `frontend`, `testing`, `repair`, `launch`, `failed_end`), 7 conditional routers, 19-field typed `WorkflowState`, and persistent SQLite checkpointing.
+* **Pydantic v2 Schema Enforcement (`schemas/`):** 5 schema modules (9 `BaseModel` classes, 2 `Enum` types) enforce contracts between every stage with bounded validation-error retries and automatic Prisma type normalization (`decimal`/`double`/`number` → `Float`, `date`/`timestamp` → `DateTime`, auto-injected primary key `id`).
 
-The pipeline executes through a LangGraph-orchestrated DAG, enforcing strict data schemas across 8 specialized Python agents.
+### 2. Dual-Engine LLM Routing & Token Efficiency
+* **Tiered Provider Routing (`utils/ai_client.py`, `utils/model_router.py`):**
+  * **Google Gemini (`gemini-3.5-flash-lite`, fallback `gemini-3.5-flash`):** Native JSON mode for structured architecture extraction/planning and high-output-window React JSX generation/repair.
+  * **Groq LPU (`openai/gpt-oss-120b` Reasoning tier, `openai/gpt-oss-20b` Fast tier, `qwen/qwen3.8-27b` rate-limit fallback):** Low-latency synthesis for Prisma schemas, Express controllers/routes, and delta refinements.
+* **SHA-256 Prompt Cache:** Deduplicates identical `(model, expect_json, prompt)` calls in-session.
+* **3-Tier Windowed JSX Self-Healing (`agents/frontend_agent.py`):**
+  1. **Tier 1 — Snippet Surgery (`max_tokens=1200`):** Extracts a `±15`-line window around esbuild syntax/reference errors and splices only the repaired block.
+  2. **Tier 2 — Tail Surgery (`max_tokens=1500`):** Completes truncated EOF components using the last 35 lines + header context.
+  3. **Tier 3 — Full-Component Repair (`max_tokens=6000`):** Fallback full rewrite escalated to the Reasoning tier.
 
-* **State Machine & Telemetry:** User inputs are processed via a Flask ThreadWorker, utilizing a custom LogCatcher queue to stream real-time Server-Sent Events (SSE) telemetry to a React observability dashboard.
-* **State Persistence:** Pipeline execution state is serialized into an SQLite WAL checkpointer (`outputs/checkpoints.sqlite`), allowing the orchestration engine to pause, inspect, and resume across pipeline failures.
-* **Payload Contracts:** Pydantic v2 enforces strict type-safe JSON contracts across all agent nodes to guarantee deterministic data flow.
+### 3. Adaptive UI Synthesis & Compiler Gates
+* **Layout-Adaptive Shells (`agents/ux_layout.py`, `agents/frontend_agent.py`):** Dynamically adapts `App.jsx`, bespoke `Navbar.jsx`, and `Home.jsx` to `sidebar`, `top_nav`, or `full_bleed` layouts based on the planner's `UXIntent` archetype.
+* **Frontend Sanitizers:** Automated regex TypeScript-to-JSX stripper and a **3,699-icon `lucide-react` whitelist** (`utils/valid_lucide_icons.json`) that catches and aliases hallucinated icons before Vite compilation.
+* **Concurrent Media Seeding (`utils/image_seeder.py`):** Uses `ThreadPoolExecutor(max_workers=5)` to verify contextual assets with HTTP status and payload checks.
 
-### The 7-Stage Generation Pipeline:
-1. **Requirements & Planning:** The `RequirementAgent` and `PlannerAgent` extract domain context and generate a validated BlueprintSchema. The `UXLayout` tool injects media fields and component archetypes.
-2. **Database Synthesis:** The `DatabaseAgent` synthesizes a relational `schema.prisma` and executes `npx prisma validate` inside a Docker sandbox.
-3. **Backend Synthesis:** The `BackendAgent` writes Express.js REST routes, CRUD controllers, and JWT auth systems.
-4. **Frontend Synthesis:** The `FrontendAgent` generates atomic React 18 pages, Vite configurations, dynamic React Router mappings, and wraps the application root in an ErrorBoundary.
-5. **Testing & QA Verification:** The `TestingAgent` runs static validation, Vite build checks, and HTTP CRUD integration tests.
-6. **Automated Repair Loop:** Failures trigger the `RepairNode`, which queries a ChromaDB vector memory store for historical fixes and re-routes back to testing.
-7. **Cloud Deployment:** Upon passing all gates, the `DeploymentAgent` executes a forced database schema reset, commits the tree to GitHub, and triggers a live serverless deployment on Vercel Edge.
+### 4. Deterministic 3-Phase Verification & Episodic Repair Memory
+* **Zero-LLM `TestingAgent` (`agents/testing_agent.py`):**
+  1. **Phase 1 — Static Analysis:** Verifies controllers, routes, Prisma models, CommonJS compliance, truncation, and JSX sanitization.
+  2. **Phase 2 — Build & Schema Sync:** Runs `npm install`, `prisma@5 generate` + `db push`, and `vite build` (uses `docker` `node:18-alpine` sandbox on Linux/macOS with host fallback on Windows).
+  3. **Phase 3 — Live Runtime CRUD:** Boots the generated Express server on `:5000`, checks `/health`, and executes **6 live HTTP CRUD requests per entity** (`GET_ALL`, `CREATE`, `GET_BY_ID`, `UPDATE`, `GET_ALL_AFTER_CREATE`, `DELETE`).
+* **Episodic Repair Memory (`utils/repair_memory.py`):** Embedded ChromaDB (`outputs/repair_memory_db`) using deterministic 128-dim MD5 token hashing to store and retrieve matching error traces during repair runs.
+* **Optional Runtime Browser Healer (`utils/self_healing_browser.py`):** Headless Playwright Chromium inspection for runtime DOM/Vite overlay errors on local launches.
 
-## 🛡️ Deterministic Gating (The "Black Box" Logic)
+### 5. Security-First Generated Applications
+Every generated full-stack app ships with production middleware out of the box (`agents/backend_agent.py`):
+* **Auth Entry Gate & Email OTP:** Sign In / Sign Up / Guest Explorer flow with `bcryptjs` password hashing, 7-day JWT sessions, RBAC middleware, and DNS MX + SMTP 6-digit email verification.
+* **Zero Hardcoded Admin Backdoors:** No pre-seeded admin credentials or exposed admin surfaces.
+* **Public Showcase Hardening:** Production deployments support strict `SHOWCASE_READ_ONLY` write protection, `helmet` security headers, strict `ALLOWED_ORIGINS` CORS, `16kb` JSON payload limits, and scoped IP rate limiters (`login`, `authAction`, `write`).
 
-To counter non-deterministic LLM hallucinations during blank-canvas generation, the pipeline surrounds the AI nodes with rigorous compiler gates.
+---
 
-### 1. In-Memory AST Compiler Gate (The Hallucination Fix)
-Before any generated `.jsx` file is saved, the agent executes an isolated Node.js child process calling Vite's internal `transformWithEsbuild` API. If syntax errors are caught, the exact AST offset and error stack are injected into a self-healing LLM reflection prompt. Furthermore, hallucinated UI icons are dynamically intercepted and aliased to a strict whitelist registry of 3,699 valid `lucide-react` exports.
+## Verified Test & Benchmark Results
 
-### 2. Episodic RAG Vector Memory (The Infinite Loop Fix)
-When the AI attempts to fix complex bugs, it frequently enters an infinite loop of breaking code. The system utilizes an embedded ChromaDB instance operating on a custom zero-dependency 128-dimensional sparse vector projection. It stores successful `error_trace -> code_fix` episodes, injecting validated historical patches directly into the agent's context to break cyclic repair loops.
+All numbers below are measured directly from repository test runs and artifacts:
 
-### 3. Synthetic Headless Playwright Reflection (The Silent Crash Fix)
-AI-generated React code might compile perfectly but crash silently in the browser. The QA node spawns a headless Chromium instance via Playwright, hooks listeners into `pageerror` events, and filters the DOM for `<vite-error-overlay>`. If a crash is detected, it feeds the stack trace back to the reasoning tier for hot-reload auto-patching.
+| Verification Layer | Measured Result | Scope / Notes |
+| :--- | :--- | :--- |
+| **Automated Unit & Contract Suite (`pytest -v`)** | **26 / 26 passed (0 warnings)** | 4 test files covering Pydantic schemas, LangGraph routing & SQLite checkpoints, deterministic checks, model routing, prompt caching, ChromaDB memory, Docker sandbox, archetype resolver, and Lucide sanitizer. |
+| **Live Runtime CRUD Integration (`TestingAgent`)** | **72 / 72 passed (100%)** | Full Static + Build + Runtime pass on generated showcase app *Replate Hub* (12 entities × 6 live HTTP CRUD checks). |
+| **Multi-Domain Benchmark Harness (`evaluation/`)** | **66.65s (`PROMPT_01_BLOG`)** | 10-domain benchmark dataset defined; baseline single-prompt run passed schema, Prisma, backend, and frontend structural gates with `0.75` entity coverage (full 10-prompt + DeepEval judge sweep on roadmap). |
 
-### 4. Deterministic Schema Sanitization & Media Probing
-* **Relational Flattening:** Strips brittle LLM-generated cyclic foreign keys and unsupported data types (e.g., converting Timestamp to DateTime), ensuring serverless PostgreSQL deployment stability.
-* **Media Verification:** Interrogates the Wikipedia Live API for contextual assets, utilizing concurrent ThreadPoolExecutor HTTP probes to enforce 200 OK statuses and >3000 byte payloads, actively filtering out dead links and 1x1 tracking pixels.
+---
 
-## 🔒 Security & Authentication Infrastructure
+## Tech Stack
 
-Every dynamically generated application is injected with a production-ready security layer by default:
-
-* **JWT & Bcrypt Encryption:** Passwords are salt-hashed using `bcryptjs` (work factor 10). Authentication routes are protected via JWTs signed with 7-day expirations.
-* **Fault-Tolerant RBAC Middleware:** To prevent unauthenticated UI exploration from throwing unhandled runtime crashes in live sandbox previews, public read requests safely degrade to a read-only Guest Context (`req.user = { role: 'GUEST' }`), while protected mutation routes (`POST`, `PUT`, `DELETE`) strictly enforce `401/403` JWT role verification.
-* **Dynamic Role Seeding:** During Prisma migrations, the system executes `seedDefaultUsers()`, reading the Role-Based Access Control (RBAC) blueprint to automatically provision seeded Admin and domain-specific accounts for immediate QA evaluation.
-
-## ⚙️ Enterprise Technology Stack
-
-| Layer | Core Technologies |
+| Layer | Technologies |
 | :--- | :--- |
-| **AI & Orchestration** | Python 3.12, LangGraph (`StateGraph`), Pydantic v2, ChromaDB, DeepEval |
-| **LLM Tier Routing** | Google Gemini (2.5-Pro / 2.5-Flash / Flash-Lite), Groq (Llama-3 70B), Custom 128D Vectors |
-| **Backend Synthesis** | Node.js (18+), Express.js 4.18, Prisma ORM 5.22, PostgreSQL (Supabase) / SQLite |
-| **Frontend Synthesis** | React 18.2, Vite 5.4 (`esbuild`), Tailwind CSS 3.3, React Router DOM 6, Lucide React |
-| **QA & Telemetry** | Playwright (Headless Chromium), Pytest, Docker (`node:18-alpine`), Flask SSE, SQLite WAL |
+| **Orchestration & Contracts** | Python 3.12, LangGraph (`StateGraph` + `SqliteSaver`), Pydantic v2 |
+| **LLM Providers & Memory** | Google Gemini (`gemini-3.5-flash-lite` / `flash`), Groq (`openai/gpt-oss-120b` / `20b`, `qwen/qwen3.8-27b`), ChromaDB |
+| **Control Plane & Dashboard** | Flask + Flask-CORS (7 REST/SSE endpoints on `:5001`), React 18, Vite 6, Tailwind CSS 3.4, Framer Motion |
+| **Generated App Stack** | React 18, Vite, Tailwind CSS, Lucide React, Node.js, Express 4, Prisma 5, PostgreSQL (Supabase), JWT, bcryptjs, Helmet, Nodemailer |
+| **Verification & Deployment** | Pytest, GitHub Actions CI, Docker (`node:18-alpine`), Playwright (optional), Vercel Edge + Serverless `/api`, Supabase |
+
+---
+
+## Project Structure
+
+```text
+d-mac-engine/
+├── .github/workflows/ci.yml        # Automated Python 3.12 pytest CI
+├── agents/                         # 8 specialized agents + UX layout resolver
+├── orchestrator/                   # LangGraph StateGraph & lifecycle pipeline
+├── schemas/                        # 5 Pydantic v2 contract modules
+├── utils/                          # Dual-engine AI router, ChromaDB memory, deployer, sanitizers
+├── dashboard/                      # React 18 + Vite 6 real-time SSE operator UI
+├── tests/                          # 4 pytest suites (26 tests)
+├── evaluation/                     # 10-domain benchmark suite & deterministic checks
+├── fyp_server.py                   # Flask orchestration & SSE streaming API
+├── main.py                         # Interactive CLI runner
+├── vercel.json                     # Unified Vercel frontend + /api rewrite config
+├── requirements.txt                # Python dependencies
+└── .env.example                    # Environment configuration template
+```
+
+---
+
+## Quick Start
+
+### 1. Clone & Configure Environment
+```bash
+git clone https://github.com/myousufsiddiqi/d-mac-engine.git
+cd d-mac-engine
+python -m venv venv
+# Windows: venv\Scripts\activate   |   macOS/Linux: source venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+# Add your GEMINI_API_KEY and GROQ_API_KEY in .env
+```
+
+### 2. Install Operator Dashboard Dependencies
+```bash
+cd dashboard && npm install && cd ..
+```
+
+### 3. Run Tests & Launch
+```bash
+# Verify offline test suite (26 tests, no API keys required)
+pytest -v
+
+# Start orchestrator API (:5001) and React dashboard (:5173)
+python fyp_server.py
+# In a second terminal:
+cd dashboard && npm run dev
+```
+
+*(Windows users can also launch everything with `start_fyp_dashboard.bat` and stop with `stop_fyp.bat`.)*
+
+---
+
+## License
+
+Released under the [MIT License](./LICENSE).

@@ -1,0 +1,16 @@
+venv/
+generated/
+outputs/
+__pycache__/
+.env
+package-lock.json
+node_modules/
+.DS_Store
+*.pyc
+cloud_deployment_config.json
+debug_log.txt
+scratch/
+dashboard/dist/
+.pytest_cache/
+start.bat
+start.sh

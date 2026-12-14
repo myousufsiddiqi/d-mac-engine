@@ -1,0 +1,20 @@
+{
+  "id": "PROMPT_01_BLOG",
+  "category": "Content Management",
+  "prompt": "A modern blogging and publication platform with articles, authors, categories, and reader comments.",
+  "timestamp": "2026-10-13T17:17:21.713755",
+  "duration_seconds": 66.65,
+  "requirements_valid": true,
+  "blueprint_valid": true,
+  "prisma_schema_valid": true,
+  "backend_structure_valid": true,
+  "frontend_structure_valid": true,
+  "backend_health_passed": false,
+  "crud_passed": false,
+  "first_pass_success": true,
+  "final_success": true,
+  "deepeval_status": "ERROR",
+  "deepeval_score": null,
+  "entity_coverage": 0.75,
+  "errors": []
+}
