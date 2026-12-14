@@ -447,7 +447,7 @@ class TestingAgent:
                 jwt_script = (
                     "require('dotenv').config();"
                     "const jwt=require('jsonwebtoken');"
-                    "const secret=process.env.JWT_SECRET||'fyp_secret_jwt_key_2025';"
+                    "const secret=process.env.JWT_SECRET||'dmac_dev_jwt_secret_change_in_prod';"
                     "console.log(jwt.sign({id:999999,email:'autotest@local',role:'ADMIN',name:'AutoTest Admin',is_verified:true,"
                     "permissions:{can_read:true,can_create:true,can_update:true,can_delete:true,can_manage_users:true}},secret,{expiresIn:'1h'}));"
                 )

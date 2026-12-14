@@ -106,7 +106,7 @@ d-mac-engine/
 ├── dashboard/                      # React 18 + Vite 6 real-time SSE operator UI
 ├── tests/                          # 4 pytest suites (26 tests)
 ├── evaluation/                     # 10-domain benchmark suite & deterministic checks
-├── fyp_server.py                   # Flask orchestration & SSE streaming API
+├── server.py                       # Flask orchestration & SSE streaming API
 ├── main.py                         # Interactive CLI runner
 ├── vercel.json                     # Unified Vercel frontend + /api rewrite config
 ├── requirements.txt                # Python dependencies
@@ -139,12 +139,11 @@ cd dashboard && npm install && cd ..
 pytest -v
 
 # Start orchestrator API (:5001) and React dashboard (:5173)
-python fyp_server.py
+python server.py
 # In a second terminal:
 cd dashboard && npm run dev
 ```
 
-*(Windows users can also launch everything with `start_fyp_dashboard.bat` and stop with `stop_fyp.bat`.)*
 
 ---
 

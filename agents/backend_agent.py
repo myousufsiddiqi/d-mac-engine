@@ -402,7 +402,7 @@ let nodemailer = null;
 try {{ nodemailer = require('nodemailer'); }} catch (_) {{}}
 
 const IS_PROD = Boolean(process.env.VERCEL || process.env.NODE_ENV === 'production');
-const JWT_SECRET = process.env.JWT_SECRET || (IS_PROD ? null : 'fyp_secret_jwt_key_2025');
+const JWT_SECRET = process.env.JWT_SECRET || (IS_PROD ? null : 'dmac_dev_jwt_secret_change_in_prod');
 const APP_NAME = '{project_label}';
 const SHOWCASE_READ_ONLY = process.env.SHOWCASE_READ_ONLY === 'true' || (IS_PROD && process.env.SHOWCASE_READ_ONLY !== 'false');
 const PUBLIC_SIGNUP_ENABLED = !SHOWCASE_READ_ONLY && (process.env.PUBLIC_SIGNUP_ENABLED === 'true' || (!IS_PROD && process.env.PUBLIC_SIGNUP_ENABLED !== 'false'));
@@ -827,7 +827,7 @@ const {
 let helmet = null;
 try { helmet = require('helmet'); } catch (_) {}
 
-const JWT_SECRET = process.env.JWT_SECRET || (IS_PROD ? null : 'fyp_secret_jwt_key_2025');
+const JWT_SECRET = process.env.JWT_SECRET || (IS_PROD ? null : 'dmac_dev_jwt_secret_change_in_prod');
 const MAX_TABLE_ROWS = Number(process.env.MAX_TABLE_ROWS || 200);
 
 // In-memory sliding-window IP rate limiter

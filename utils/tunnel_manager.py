@@ -65,7 +65,7 @@ def probe_url_healthy(url: str, timeout: float = 2.0) -> bool:
     try:
         req = urllib.request.Request(
             url,
-            headers={"User-Agent": "FYP-Health-Check/1.0"}
+            headers={"User-Agent": "D-MAC-Health-Check/1.0"}
         )
         with urllib.request.urlopen(req, timeout=timeout) as res:
             return res.status in (200, 301, 302)

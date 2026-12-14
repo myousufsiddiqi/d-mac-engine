@@ -88,7 +88,7 @@ class AgentSpan:
             self.end()
 
 
-def create_pipeline_trace(run_id: str, prompt: str, user_id: str = "fyp_user"):
+def create_pipeline_trace(run_id: str, prompt: str, user_id: str = "dmac_operator"):
     """Create a root trace for a LangGraph generation run."""
     client = get_langfuse_client()
     if not client:

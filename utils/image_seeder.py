@@ -14,9 +14,9 @@ import datetime
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-# User-Agent for free educational / academic Wikipedia & CDN queries
+# User-Agent for contextual Wikipedia & CDN media queries
 PROBE_HEADERS = {
-    "User-Agent": "MultiAgentWebsiteBuilder/1.0 (academic research; contact: student@fyp.edu)"
+    "User-Agent": "D-MAC-Engine/1.0 (image-seeder)"
 }
 
 # [ALL PREDEFINED IMAGE POOLS REMOVED - 100% DYNAMIC AI/ONLINE DISCOVERY]

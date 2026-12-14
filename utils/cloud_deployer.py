@@ -226,7 +226,7 @@ def sync_git_staging_repo(commit_message: str = "Automated AI Regeneration: Wipe
                         }
                     },
                     {
-                        "source": "/(.*\.[a-zA-Z0-9]+)",
+                        "source": r"/(.*\.[a-zA-Z0-9]+)",
                         "destination": {
                             "service": "frontend",
                             "path": "/$1"

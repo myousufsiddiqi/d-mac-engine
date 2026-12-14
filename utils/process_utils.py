@@ -37,7 +37,7 @@ def find_npx():
     return None
 
 
-FLASK_PORT = 5001
+FLASK_PORT = int(os.getenv("FLASK_PORT", "5001"))
 DASHBOARD_PORT = 5173
 BACKEND_PORT = 5000
 FRONTEND_PORT = 3000

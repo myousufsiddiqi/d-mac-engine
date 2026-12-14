@@ -206,5 +206,5 @@ def create_tunnel():
         return jsonify({"error": str(e)}), 500
 
 if __name__ == '__main__':
-    print(f"FYP Orchestration Server starting on http://localhost:{FLASK_PORT}")
+    print(f"D-MAC Orchestration Server starting on http://localhost:{FLASK_PORT}")
     app.run(port=FLASK_PORT, debug=False, threaded=True)
