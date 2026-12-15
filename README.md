@@ -14,21 +14,39 @@ An autonomous multi-agent software compiler that transforms natural-language pro
 
 ## System Architecture
 
-![System Architecture](./System%20Architecture.jpg)
-
 D-MAC runs as a **9-node, 7-conditional-edge LangGraph `StateGraph` (Directed Cyclic Graph)** persisted via `SqliteSaver` (`outputs/checkpoints.sqlite`), combining LLM synthesis with strict deterministic compiler gates and a bounded `testing ⇄ repair` self-healing cycle (`max_repairs = 2`).
 
-```text
-START
-  └─▶ requirements (RequirementAgent + RequirementSchema)
-        └─▶ planning (PlannerAgent + BlueprintSchema + UXIntent + BlueprintEnhancer)
-              └─▶ database (DatabaseAgent → Prisma 5 schema.prisma)
-                    └─▶ backend (BackendAgent + node -c + ApiContractSchema)
-                          └─▶ frontend (FrontendAgent + 3-Tier JSX Healer + 3,699 Lucide Whitelist)
-                                └─▶ testing (TestingAgent: Static → Build → Live HTTP CRUD)
-                                      ├── FAIL & repair_count < 2 ──▶ repair ──▶ testing
-                                      └── PASS / cap reached ───────▶ launch (Local + Vercel/Supabase) ──▶ END
-  (Any fatal stage failure routes cleanly to failed_end ──▶ END)
+```mermaid
+flowchart TD
+    START(["User Prompt<br/>CLI (main.py) · Flask SSE (server.py) · React Dashboard"]) --> REQ
+
+    subgraph GRAPH["LangGraph StateGraph (9 Nodes · 7 Conditional Edges · SqliteSaver Checkpoints)"]
+        direction TB
+        REQ["1. requirements<br/>RequirementAgent + RequirementSchema<br/>(Gemini JSON Mode)"]
+        PLAN["2. planning<br/>PlannerAgent + BlueprintSchema + UXIntent<br/>+ BlueprintEnhancer"]
+        DB["3. database<br/>DatabaseAgent → Prisma 5 schema.prisma<br/>(Groq Reasoning/Fast)"]
+        BE["4. backend<br/>BackendAgent → Express 4 + JWT/OTP<br/>Helmet · CORS · Rate Limits · node -c"]
+        FE["5. frontend<br/>FrontendAgent → React 18 / Vite / Tailwind<br/>TS Stripper · 3,699 Lucide Whitelist · 3-Tier JSX Healer"]
+        TEST["6. testing (Zero-LLM TestingAgent)<br/>Phase 1: Static · Phase 2: Docker/Host Build<br/>Phase 3: Live HTTP CRUD (6 ops/entity)"]
+        REPAIR["7. repair<br/>Bounded Self-Healing (max_repairs = 2)<br/>ChromaDB MD5 Trace Lookup"]
+        LAUNCH["8. launch (DeploymentAgent)<br/>Local Preview (+ Optional Playwright DOM Check)<br/>Supabase PostgreSQL + Vercel Serverless /api"]
+        FAIL["9. failed_end<br/>Graceful Fatal-Error Termination"]
+
+        REQ -->|valid| PLAN
+        PLAN -->|valid| DB
+        DB -->|valid| BE
+        BE -->|valid| FE
+        FE -->|valid| TEST
+
+        TEST -->|"FAIL & repair_count < 2"| REPAIR
+        REPAIR -->|"retry verification"| TEST
+        TEST -->|"PASS (or cap reached)"| LAUNCH
+
+        REQ & PLAN & DB & BE & FE -.->|"fatal error"| FAIL
+    end
+
+    LAUNCH --> END_NODE(["END — Deployed Full-Stack App"])
+    FAIL --> END_NODE
 ```
 
 ---
