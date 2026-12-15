@@ -732,28 +732,35 @@ Aesthetic & Functional Requirements:
             model=resolve_model(ModelTier.FAST),
             step_name=f"frontend_list_{name.lower()}"
         )
-        if ai_code and "export default" in ai_code:
+        if ai_code:
             clean_jsx = clean_code(ai_code)
-            clean_jsx = self._validate_and_heal_jsx(clean_jsx, f"generated/frontend/src/pages/{name}List.jsx", f"{name}List")
-            with open(f"generated/frontend/src/pages/{name}List.jsx", "w", encoding="utf-8") as f:
-                f.write(clean_jsx)
-            print(f"   [OK] AI: pages/{name}List.jsx")
-            return
+            if "export default" not in clean_jsx and re.search(rf'\b(?:function|const)\s+{re.escape(name)}List\b', clean_jsx):
+                clean_jsx = clean_jsx.rstrip() + f"\n\nexport default {name}List;\n"
+            if "export default" in clean_jsx and len(clean_jsx) > 120:
+                clean_jsx = self._validate_and_heal_jsx(clean_jsx, f"generated/frontend/src/pages/{name}List.jsx", f"{name}List")
+                with open(f"generated/frontend/src/pages/{name}List.jsx", "w", encoding="utf-8") as f:
+                    f.write(clean_jsx)
+                print(f"   [OK] AI: pages/{name}List.jsx")
+                return
         
-        print(f"   [AI-FIRST] Retrying {name}List.jsx with Reasoning Tier...")
+        print(f"   [AI-FIRST] Retrying {name}List.jsx via Groq Reasoning Tier...")
         retry_code = call_ai(
             prompt,
-            max_tokens=2500,
+            max_tokens=3200,
             model=resolve_model(ModelTier.REASONING),
-            step_name=f"frontend_list_retry_{name.lower()}"
+            step_name=f"frontend_list_retry_{name.lower()}",
+            prefer_groq=True
         )
-        if retry_code and "export default" in retry_code:
+        if retry_code:
             clean_jsx = clean_code(retry_code)
-            clean_jsx = self._validate_and_heal_jsx(clean_jsx, f"generated/frontend/src/pages/{name}List.jsx", f"{name}List")
-            with open(f"generated/frontend/src/pages/{name}List.jsx", "w", encoding="utf-8") as f:
-                f.write(clean_jsx)
-            print(f"   [OK] AI generated {name}List.jsx (Reasoning Tier)")
-            return
+            if "export default" not in clean_jsx and re.search(rf'\b(?:function|const)\s+{re.escape(name)}List\b', clean_jsx):
+                clean_jsx = clean_jsx.rstrip() + f"\n\nexport default {name}List;\n"
+            if "export default" in clean_jsx and len(clean_jsx) > 120:
+                clean_jsx = self._validate_and_heal_jsx(clean_jsx, f"generated/frontend/src/pages/{name}List.jsx", f"{name}List")
+                with open(f"generated/frontend/src/pages/{name}List.jsx", "w", encoding="utf-8") as f:
+                    f.write(clean_jsx)
+                print(f"   [OK] AI generated {name}List.jsx (Groq Reasoning Tier)")
+                return
         raise RuntimeError(f"AI could not generate {name}List.jsx")
 
     def generate_form_page(self, entity):
@@ -785,28 +792,35 @@ Aesthetic & Functional Requirements:
             model=resolve_model(ModelTier.FAST),
             step_name=f"frontend_form_{name.lower()}"
         )
-        if ai_code and "export default" in ai_code:
+        if ai_code:
             clean_jsx = clean_code(ai_code)
-            clean_jsx = self._validate_and_heal_jsx(clean_jsx, f"generated/frontend/src/pages/{name}Form.jsx", f"{name}Form")
-            with open(f"generated/frontend/src/pages/{name}Form.jsx", "w", encoding="utf-8") as f:
-                f.write(clean_jsx)
-            print(f"   [OK] AI: pages/{name}Form.jsx")
-            return
+            if "export default" not in clean_jsx and re.search(rf'\b(?:function|const)\s+{re.escape(name)}Form\b', clean_jsx):
+                clean_jsx = clean_jsx.rstrip() + f"\n\nexport default {name}Form;\n"
+            if "export default" in clean_jsx and len(clean_jsx) > 120:
+                clean_jsx = self._validate_and_heal_jsx(clean_jsx, f"generated/frontend/src/pages/{name}Form.jsx", f"{name}Form")
+                with open(f"generated/frontend/src/pages/{name}Form.jsx", "w", encoding="utf-8") as f:
+                    f.write(clean_jsx)
+                print(f"   [OK] AI: pages/{name}Form.jsx")
+                return
         
-        print(f"   [AI-FIRST] Retrying {name}Form.jsx with Reasoning Tier...")
+        print(f"   [AI-FIRST] Retrying {name}Form.jsx via Groq Reasoning Tier...")
         retry_code = call_ai(
             prompt,
-            max_tokens=2500,
+            max_tokens=3200,
             model=resolve_model(ModelTier.REASONING),
-            step_name=f"frontend_form_retry_{name.lower()}"
+            step_name=f"frontend_form_retry_{name.lower()}",
+            prefer_groq=True
         )
-        if retry_code and "export default" in retry_code:
+        if retry_code:
             clean_jsx = clean_code(retry_code)
-            clean_jsx = self._validate_and_heal_jsx(clean_jsx, f"generated/frontend/src/pages/{name}Form.jsx", f"{name}Form")
-            with open(f"generated/frontend/src/pages/{name}Form.jsx", "w", encoding="utf-8") as f:
-                f.write(clean_jsx)
-            print(f"   [OK] AI generated {name}Form.jsx (Reasoning Tier)")
-            return
+            if "export default" not in clean_jsx and re.search(rf'\b(?:function|const)\s+{re.escape(name)}Form\b', clean_jsx):
+                clean_jsx = clean_jsx.rstrip() + f"\n\nexport default {name}Form;\n"
+            if "export default" in clean_jsx and len(clean_jsx) > 120:
+                clean_jsx = self._validate_and_heal_jsx(clean_jsx, f"generated/frontend/src/pages/{name}Form.jsx", f"{name}Form")
+                with open(f"generated/frontend/src/pages/{name}Form.jsx", "w", encoding="utf-8") as f:
+                    f.write(clean_jsx)
+                print(f"   [OK] AI generated {name}Form.jsx (Groq Reasoning Tier)")
+                return
         raise RuntimeError(f"AI could not generate {name}Form.jsx")
 
     def generate_auth_modal(self):
@@ -1564,7 +1578,8 @@ STRICT TECHNICAL REQUIREMENTS:
                 temperature=0.3,
                 expect_json=False,
                 model=resolve_model(ModelTier.REASONING),
-                step_name="frontend_custom_navbar_retry"
+                step_name="frontend_custom_navbar_retry",
+                prefer_groq=True
             )
             code = clean_code(raw2) if raw2 else code
 

@@ -51,12 +51,14 @@ def call_gemini(prompt: str, expect_json: bool = False, max_tokens: int = 3500) 
                 if candidates:
                     parts = candidates[0].get("content", {}).get("parts", [])
                     if parts:
-                        text = parts[0].get("text", "")
+                        non_thought = [p.get("text", "") for p in parts if not p.get("thought") and p.get("text")]
+                        text = "\n".join(non_thought).strip() if non_thought else parts[0].get("text", "")
                         if expect_json:
                             parsed = extract_json(text)
                             if parsed:
                                 return parsed
-                        return text
+                        if text:
+                            return text
             elif r.status_code == 503:
                 print(f"   [GEMINI] Model {m} high demand (503). Trying next model...")
                 continue
@@ -111,18 +113,20 @@ def call_ai(
     max_retries: int = 4,
     model: Optional[str] = None,
     trace: Optional[Any] = None,
-    step_name: str = "llm_generation"
+    step_name: str = "llm_generation",
+    prefer_groq: bool = False
 ):
     groq_keys = _get_groq_keys()
     key_idx = 0
     api_key = groq_keys[0] if groq_keys else None
     selected_model = model or resolve_model(ModelTier.FAST)
-    cache_key = _cache_key(selected_model, prompt, expect_json)
+    cache_model = f"{selected_model}::groq" if prefer_groq else selected_model
+    cache_key = _cache_key(cache_model, prompt, expect_json)
     if cache_key in _PROMPT_CACHE:
         return _PROMPT_CACHE[cache_key]
 
-    # Dual-Engine: Use Gemini for creative frontend landing, complex JSX, or self-healing
-    if (any(w in step_name.lower() for w in ["home", "self_heal", "heal", "creative", "landing", "frontend"]) or max_tokens >= 4000) and os.getenv("GEMINI_API_KEY"):
+    # Dual-Engine: Use Gemini for creative frontend landing, complex JSX, or self-healing (unless retry forces Groq)
+    if (not prefer_groq) and (any(w in step_name.lower() for w in ["home", "self_heal", "heal", "creative", "landing", "frontend"]) or max_tokens >= 4000) and os.getenv("GEMINI_API_KEY"):
         print(f"   [DUAL-ENGINE] Routing {step_name} to Google Gemini...")
         gemini_tokens = max(max_tokens, 7500)
         gemini_res = call_gemini(prompt, expect_json=expect_json, max_tokens=gemini_tokens)
