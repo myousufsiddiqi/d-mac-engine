@@ -1052,11 +1052,27 @@ exports.authenticateToken = (req, res, next) => {
 function isProtectedPath(pathStr) {
     const p = String(pathStr || '').toLowerCase();
     return (
-        p === '/user' || p.startsWith('/user/') ||
-        p === '/users' || p.startsWith('/users/') ||
         p === '/activitylog' || p.startsWith('/activitylog/') ||
         p === '/activitylogs' || p.startsWith('/activitylogs/')
     );
+}
+
+function isUserProfilePath(pathStr) {
+    const p = String(pathStr || '').toLowerCase();
+    return p === '/user' || p.startsWith('/user/') || p === '/users' || p.startsWith('/users/');
+}
+
+function redactUserFields(data) {
+    if (Array.isArray(data)) return data.map(redactUserFields);
+    if (data && typeof data === 'object') {
+        const clean = { ...data };
+        delete clean.password;
+        delete clean.passwordHash;
+        delete clean.verification_code;
+        delete clean.verification_expires;
+        return clean;
+    }
+    return data;
 }
 
 exports.enforceRBAC = async (req, res, next) => {
@@ -1070,13 +1086,17 @@ exports.enforceRBAC = async (req, res, next) => {
         return next();
     }
 
-    // Lock sensitive GET endpoints (/api/user, /api/users, /api/activitylog, /api/activitylogs) except for Super User
+    // Lock internal activity logs (/api/activitylog) except for Super User; redact sensitive fields on public GET /api/user
     if (method === 'GET') {
         if (isProtectedPath(req.path) && !isSuperUser) {
             return res.status(403).json({
                 error: 'This resource is restricted on the live public showcase for security reasons.',
                 code: 'SHOWCASE_READ_ONLY'
             });
+        }
+        if (isUserProfilePath(req.path) && !isSuperUser) {
+            const origJson = res.json.bind(res);
+            res.json = (body) => origJson(redactUserFields(body));
         }
         return next();
     }
