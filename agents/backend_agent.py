@@ -432,7 +432,7 @@ function getPermissionsForRole(roleKey) {{
     if (!roleKey || String(roleKey).toUpperCase() === 'GUEST') return GUEST_PERMISSIONS;
     const found = DYNAMIC_ROLES.find(r => String(r.role_key).toUpperCase() === String(roleKey).toUpperCase());
     if (found && found.permissions) return found.permissions;
-    if (String(roleKey).toUpperCase() === 'ADMIN') {{
+    if (['ADMIN', 'SUPERUSER'].includes(String(roleKey).toUpperCase())) {{
         return {{ can_read: true, can_create: true, can_update: true, can_delete: true, can_manage_users: true }};
     }}
     return {{ can_read: true, can_create: true, can_update: false, can_delete: false, can_manage_users: false }};
@@ -555,7 +555,7 @@ exports.getAuthConfig = (req, res) => {{
 }};
 
 exports.getRoles = (req, res) => {{
-    const publicRoles = DYNAMIC_ROLES.filter(r => r.access_level !== 'admin' && String(r.role_key).toUpperCase() !== 'ADMIN');
+    const publicRoles = DYNAMIC_ROLES.filter(r => r.access_level !== 'admin' && !['ADMIN', 'SUPERUSER'].includes(String(r.role_key).toUpperCase()));
     res.json(publicRoles.length > 0 ? publicRoles : DYNAMIC_ROLES);
 }};
 
@@ -584,8 +584,8 @@ exports.signup = async (req, res) => {{
             return res.status(400).json({{ error: 'Password must be at least 6 characters' }});
         }}
 
-        const publicRoles = DYNAMIC_ROLES.filter(r => r.access_level !== 'admin' && String(r.role_key).toUpperCase() !== 'ADMIN');
-        const matchedRole = publicRoles.find(r => r.role_key === role) || publicRoles[publicRoles.length - 1] || {{ role_key: 'CLIENT', name: 'Member' }};
+        const publicRoles = DYNAMIC_ROLES.filter(r => r.access_level !== 'admin' && !['ADMIN', 'SUPERUSER'].includes(String(r.role_key).toUpperCase()));
+        const matchedRole = publicRoles.find(r => r.role_key === role) || publicRoles[0] || {{ role_key: 'CLIENT', name: 'Member' }};
         const otp = generateOtp();
         const expires = new Date(Date.now() + 15 * 60 * 1000);
         const hash = await bcrypt.hash(password, 10);
@@ -739,17 +739,18 @@ exports.resendCode = async (req, res) => {{
 
 exports.login = async (req, res) => {{
     try {{
-        if (SHOWCASE_READ_ONLY) {{
-            return res.status(403).json({{
-                error: 'Sign In is disabled on this live public showcase for security reasons. Click "Continue as Guest" to explore the full platform.',
-                code: 'SHOWCASE_READ_ONLY'
-            }});
-        }}
         const {{ email, password }} = req.body;
         if (!email || !password) {{
             return res.status(400).json({{ error: 'Email and password required' }});
         }}
         const cleanEmail = email.trim().toLowerCase();
+        const suEmail = (process.env.SUPERUSER_EMAIL || '').trim().toLowerCase();
+        if (SHOWCASE_READ_ONLY && (!suEmail || cleanEmail !== suEmail)) {{
+            return res.status(403).json({{
+                error: 'Sign In is disabled on this live public showcase for security reasons. Click "Continue as Guest" to explore the full platform.',
+                code: 'SHOWCASE_READ_ONLY'
+            }});
+        }}
         const user = await prisma.appUser.findUnique({{ where: {{ email: cleanEmail }} }});
         if (!user) {{
             return res.status(401).json({{ error: 'Invalid email or password' }});
@@ -803,9 +804,36 @@ exports.getCurrentUser = async (req, res) => {{
 }};
 
 exports.seedDefaultUsers = async () => {{
-    // Admin seeding disabled — zero built-in admin accounts exist
+    // Remove any legacy built-in ADMIN accounts; provision private SUPERUSER only from environment variables
     try {{
         await prisma.appUser.deleteMany({{ where: {{ role: 'ADMIN' }} }}).catch(() => {{}});
+        const suEmail = (process.env.SUPERUSER_EMAIL || '').trim().toLowerCase();
+        const suPass = (process.env.SUPERUSER_PASSWORD || '').trim();
+        const suName = (process.env.SUPERUSER_NAME || 'Super User').trim();
+        if (suEmail && suPass) {{
+            const hash = await bcrypt.hash(suPass, 10);
+            await prisma.appUser.upsert({{
+                where: {{ email: suEmail }},
+                update: {{
+                    name: suName,
+                    password: hash,
+                    role: 'SUPERUSER',
+                    title: 'Super User',
+                    is_verified: true,
+                    is_approved: true
+                }},
+                create: {{
+                    name: suName,
+                    email: suEmail,
+                    password: hash,
+                    role: 'SUPERUSER',
+                    title: 'Super User',
+                    is_verified: true,
+                    is_approved: true
+                }}
+            }});
+            console.log(`   [AUTH] Super User provisioned from environment (${{suEmail}})`);
+        }}
     }} catch (_) {{}}
 }};
 """
@@ -939,15 +967,15 @@ exports.enforceRBAC = async (req, res, next) => {
     const user = req.user || { role: 'GUEST', isGuest: true, name: 'Guest Explorer', email: 'guest', permissions: GUEST_PERMISSIONS };
     const perms = user.permissions || getPermissionsForRole(user.role);
     const roleLabel = String(user.role || 'GUEST').toUpperCase();
-    const isLocalAutoTest = !IS_PROD && roleLabel === 'ADMIN';
+    const isSuperUser = roleLabel === 'SUPERUSER' || (!IS_PROD && roleLabel === 'ADMIN');
 
     if (req.path.startsWith('/auth') || method === 'OPTIONS' || method === 'HEAD') {
         return next();
     }
 
-    // Lock sensitive GET endpoints (/api/user, /api/users, /api/activitylog, /api/activitylogs) on live showcase
+    // Lock sensitive GET endpoints (/api/user, /api/users, /api/activitylog, /api/activitylogs) except for Super User
     if (method === 'GET') {
-        if (isProtectedPath(req.path) && !isLocalAutoTest) {
+        if (isProtectedPath(req.path) && !isSuperUser) {
             return res.status(403).json({
                 error: 'This resource is restricted on the live public showcase for security reasons.',
                 code: 'SHOWCASE_READ_ONLY'
@@ -956,28 +984,28 @@ exports.enforceRBAC = async (req, res, next) => {
         return next();
     }
 
-    // Strict Read-Only Lock on Live Public Showcase — zero database writes allowed by anyone!
-    if (SHOWCASE_READ_ONLY) {
+    // Strict Read-Only Lock on Live Public Showcase (Super User retains full access)
+    if (SHOWCASE_READ_ONLY && !isSuperUser) {
         return res.status(403).json({
             error: 'Adding, editing, or deleting records is disabled on this live public showcase for security reasons. Feel free to explore all dashboards, pages, and analytics in Guest Mode.',
             code: 'SHOWCASE_READ_ONLY'
         });
     }
 
-    // Non-production write rate limiter & row cap
-    if (!isLocalAutoTest) {
+    // Write rate limiter & row cap (bypassed for Super User)
+    if (!isSuperUser) {
         exports.writeRateLimiter(req, res, () => {});
         if (res.headersSent) return;
     }
 
     if (method === 'POST') {
-        if (!perms.can_create && !isLocalAutoTest) {
+        if (!perms.can_create && !isSuperUser) {
             return res.status(403).json({
                 error: 'Adding records is disabled in Guest Mode for security reasons.',
                 code: 'SHOWCASE_READ_ONLY'
             });
         }
-        if (!isLocalAutoTest) {
+        if (!isSuperUser) {
             try {
                 const seg = String(req.path || '').split('/').filter(Boolean)[0] || '';
                 const normalized = seg.replace(/s$/, '').toLowerCase();
@@ -997,14 +1025,14 @@ exports.enforceRBAC = async (req, res, next) => {
         }
     }
 
-    if ((method === 'PUT' || method === 'PATCH') && !perms.can_update && !isLocalAutoTest) {
+    if ((method === 'PUT' || method === 'PATCH') && !perms.can_update && !isSuperUser) {
         return res.status(403).json({
             error: 'Editing records is disabled for security reasons.',
             code: 'SHOWCASE_READ_ONLY'
         });
     }
 
-    if (method === 'DELETE' && !perms.can_delete && !isLocalAutoTest) {
+    if (method === 'DELETE' && !perms.can_delete && !isSuperUser) {
         return res.status(403).json({
             error: 'Deleting records is disabled for security reasons.',
             code: 'SHOWCASE_READ_ONLY'

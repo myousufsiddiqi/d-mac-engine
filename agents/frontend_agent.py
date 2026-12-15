@@ -886,7 +886,7 @@ export default function AuthModal({
         .then((res) => {
           if (Array.isArray(res.data) && res.data.length > 0) {
             setRoles(res.data);
-            setSelectedRole(res.data[res.data.length - 1]);
+            setSelectedRole(res.data[0]);
           }
         })
         .catch(() => {
@@ -1091,7 +1091,7 @@ export default function AuthModal({
                 tab === 'signup' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-400 hover:text-white'
               }`}
             >
-              <UserPlus size={14} /> Sign Up (Email Verification)
+              <UserPlus size={14} /> Sign Up
             </button>
           </div>
         )}
@@ -1219,6 +1219,32 @@ export default function AuthModal({
                       className="w-full pl-9 pr-3 py-2 bg-slate-800/80 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
                     />
                   </div>
+                </div>
+              )}
+
+              {tab === 'signup' && roles.length > 0 && (
+                <div>
+                  <label className="block text-xs font-medium text-slate-300 mb-1">Account Role</label>
+                  <div className="relative">
+                    <Shield size={15} className="absolute left-3 top-2.5 text-slate-500 pointer-events-none" />
+                    <select
+                      value={selectedRole ? selectedRole.role_key : ''}
+                      onChange={(e) => {
+                        const picked = roles.find((r) => r.role_key === e.target.value);
+                        if (picked) setSelectedRole(picked);
+                      }}
+                      className="w-full pl-9 pr-3 py-2 bg-slate-800/80 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-indigo-500"
+                    >
+                      {roles.map((r) => (
+                        <option key={r.role_key} value={r.role_key} className="bg-slate-900 text-white">
+                          {r.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  {selectedRole?.description && (
+                    <p className="text-[11px] text-slate-400 mt-1">{selectedRole.description}</p>
+                  )}
                 </div>
               )}
 
