@@ -3,17 +3,101 @@ import { motion, AnimatePresence } from 'framer-motion'
 import {
   Send, Loader2, Database, Server, Monitor, Shield, Rocket,
   ClipboardList, ExternalLink, Terminal, Layers, Sparkles, Activity,
-  Code, FileJson, FileCode2, Cpu, Plus, RotateCcw
+  Code, FileJson, FileCode2, Cpu, Plus, RotateCcw, Check, Wrench
 } from 'lucide-react'
 
 const AGENTS = [
-  { id: 'req',    name: 'Requirements',    icon: ClipboardList, match: '[Step 1]', color: 'rgba(59, 130, 246, 0.15)' }, // blue
-  { id: 'plan',   name: 'Architecture',    icon: Layers,        match: '[Step 2]', color: 'rgba(139, 92, 246, 0.15)' }, // violet
-  { id: 'db',     name: 'Database',        icon: Database,      match: '[Step 3]', color: 'rgba(6, 182, 212, 0.15)' }, // cyan
-  { id: 'back',   name: 'Backend API',     icon: Server,        match: '[Step 4]', color: 'rgba(249, 115, 22, 0.15)' }, // orange
-  { id: 'front',  name: 'Frontend UI',     icon: Monitor,       match: '[Step 5]', color: 'rgba(236, 72, 153, 0.15)' }, // pink
-  { id: 'test',   name: 'Integration',     icon: Shield,        match: '[Phase 1]', color: 'rgba(234, 179, 8, 0.15)' }, // yellow
-  { id: 'deploy', name: 'Deployment',      icon: Rocket,        match: '[Step 7]', color: 'rgba(16, 185, 129, 0.15)' }, // emerald
+  {
+    id: 'req',
+    name: 'Requirements',
+    subtitle: 'Domain DNA & Roles',
+    icon: ClipboardList,
+    matches: ['[LangGraph:Requirements]', '[Step 1]', 'RequirementAgent', 'requirement_extraction'],
+    color: 'rgba(59, 130, 246, 0.16)',
+    accent: '#3b82f6',
+    ring: 'border-blue-400',
+    glow: 'shadow-[0_0_28px_rgba(59,130,246,0.55)]',
+    text: 'text-blue-400',
+    pill: 'bg-blue-500/15 text-blue-300 border-blue-500/30',
+  },
+  {
+    id: 'plan',
+    name: 'Architecture',
+    subtitle: 'Schema & UX Blueprint',
+    icon: Layers,
+    matches: ['[LangGraph:Planning]', '[Step 2]', 'PlannerAgent', 'blueprint_planning'],
+    color: 'rgba(139, 92, 246, 0.16)',
+    accent: '#8b5cf6',
+    ring: 'border-violet-400',
+    glow: 'shadow-[0_0_28px_rgba(139,92,246,0.55)]',
+    text: 'text-violet-400',
+    pill: 'bg-violet-500/15 text-violet-300 border-violet-500/30',
+  },
+  {
+    id: 'db',
+    name: 'Database',
+    subtitle: 'Prisma ORM Schema',
+    icon: Database,
+    matches: ['[LangGraph:Database]', '[Step 3]', 'DatabaseAgent', 'schema.prisma'],
+    color: 'rgba(6, 182, 212, 0.16)',
+    accent: '#06b6d4',
+    ring: 'border-cyan-400',
+    glow: 'shadow-[0_0_28px_rgba(6,182,212,0.55)]',
+    text: 'text-cyan-400',
+    pill: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+  },
+  {
+    id: 'back',
+    name: 'Backend API',
+    subtitle: 'Express & RBAC Auth',
+    icon: Server,
+    matches: ['[LangGraph:Backend]', '[Step 4]', 'BackendAgent', 'backend_controller', 'controllers/'],
+    color: 'rgba(249, 115, 22, 0.16)',
+    accent: '#f97316',
+    ring: 'border-orange-400',
+    glow: 'shadow-[0_0_28px_rgba(249,115,22,0.55)]',
+    text: 'text-orange-400',
+    pill: 'bg-orange-500/15 text-orange-300 border-orange-500/30',
+  },
+  {
+    id: 'front',
+    name: 'Frontend UI',
+    subtitle: 'React, Tailwind & JSX',
+    icon: Monitor,
+    matches: ['[LangGraph:Frontend]', '[Step 5]', 'FrontendAgent', 'frontend_theme', 'pages/Home.jsx', 'components/Navbar.jsx'],
+    color: 'rgba(236, 72, 153, 0.16)',
+    accent: '#ec4899',
+    ring: 'border-pink-400',
+    glow: 'shadow-[0_0_28px_rgba(236,72,153,0.55)]',
+    text: 'text-pink-400',
+    pill: 'bg-pink-500/15 text-pink-300 border-pink-500/30',
+  },
+  {
+    id: 'test',
+    name: 'Integration',
+    subtitle: 'QA Build & Live CRUD',
+    icon: Shield,
+    matches: ['[LangGraph:Testing]', '[LangGraph:Repair]', '[Phase 1]', '[Phase 2]', '[Phase 3]', '[TEST] Testing:'],
+    color: 'rgba(234, 179, 8, 0.16)',
+    accent: '#eab308',
+    ring: 'border-amber-400',
+    glow: 'shadow-[0_0_28px_rgba(234,179,8,0.55)]',
+    text: 'text-amber-400',
+    pill: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+  },
+  {
+    id: 'deploy',
+    name: 'Deployment',
+    subtitle: 'Supabase & Edge Sync',
+    icon: Rocket,
+    matches: ['[LangGraph:Launch]', '[Step 6]', '[Step 7]', '[LAUNCH]', '[CLOUD DEPLOY]', '[VERCEL EDGE]'],
+    color: 'rgba(16, 185, 129, 0.16)',
+    accent: '#10b981',
+    ring: 'border-emerald-400',
+    glow: 'shadow-[0_0_28px_rgba(16,185,129,0.55)]',
+    text: 'text-emerald-400',
+    pill: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+  },
 ]
 
 export default function App() {
@@ -31,6 +115,13 @@ export default function App() {
   const [activeThought, setActiveThought] = useState("Initializing Swarm...")
   const [generatedFiles, setGeneratedFiles] = useState([])
   const [bgGlow, setBgGlow] = useState('rgba(79,70,229,0.07)') // Default indigo
+  const [stageDetail, setStageDetail] = useState({})
+  const [stageElapsed, setStageElapsed] = useState({})
+  const [selectedStageId, setSelectedStageId] = useState(null)
+  const [isRepairing, setIsRepairing] = useState(false)
+  const [totalElapsed, setTotalElapsed] = useState(0)
+  const stageStartRef = useRef({})
+  const activeStageRef = useRef(null)
   
   const logsEnd = useRef(null)
   const hasStarted = isRunning || isDone
@@ -89,6 +180,20 @@ export default function App() {
     if (logsEnd.current) logsEnd.current.scrollIntoView({ behavior: 'smooth' })
   }, [logs])
 
+  // Live 1s ticker while pipeline is active so user sees elapsed seconds on active stage
+  useEffect(() => {
+    if (!isRunning) return
+    const timer = setInterval(() => {
+      setTotalElapsed(prev => prev + 1)
+      const activeId = activeStageRef.current
+      if (activeId && stageStartRef.current[activeId]) {
+        const secs = Math.max(1, Math.round((Date.now() - stageStartRef.current[activeId]) / 1000))
+        setStageElapsed(prev => ({ ...prev, [activeId]: secs }))
+      }
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [isRunning])
+
   const handleStartNewProject = async () => {
     try {
       await fetch('/api/reset', { method: 'POST' })
@@ -99,6 +204,13 @@ export default function App() {
     setArtifacts(null)
     setLogs([])
     setAgentStates({})
+    setStageDetail({})
+    setStageElapsed({})
+    setSelectedStageId(null)
+    setIsRepairing(false)
+    setTotalElapsed(0)
+    stageStartRef.current = {}
+    activeStageRef.current = null
     setGeneratedFiles([])
     setRefinementHistory([])
     setActiveThought("Swarm is ready! Enter your application prompt below to build.")
@@ -112,8 +224,20 @@ export default function App() {
 
     setIsRunning(true)
     setIsDone(false)
+    setIsRepairing(false)
+    setTotalElapsed(0)
+    setSelectedStageId(null)
     setLogs(prev => isRefining ? [...prev, ``, `>>> [USER REFINEMENT]: "${cleanPrompt}"`] : [])
-    setAgentStates({})
+    const initialStageId = isRefining ? 'front' : 'req'
+    stageStartRef.current = { [initialStageId]: Date.now() }
+    activeStageRef.current = initialStageId
+    setStageElapsed({ [initialStageId]: 0 })
+    setStageDetail({ [initialStageId]: isRefining ? 'Applying delta refinement...' : 'Parsing prompt & domain intent...' })
+    setAgentStates(isRefining
+      ? { req: 'completed', plan: 'completed', db: 'completed', back: 'completed', front: 'running' }
+      : { req: 'running' }
+    )
+    setBgGlow(isRefining ? 'rgba(236, 72, 153, 0.16)' : 'rgba(59, 130, 246, 0.16)')
     if (!isRefining) {
       setArtifacts(null)
       setGeneratedFiles([])
@@ -219,59 +343,92 @@ export default function App() {
   }, [])
 
   const updateAgentState = useCallback((line) => {
-    // Step 6 local launch handler (bypasses test phase cleanly on the node graph)
-    if (line.includes('[Step 6]')) {
-      setBgGlow('rgba(16, 185, 129, 0.15)')
-      setAgentStates(prev => ({
-        ...prev,
-        req: 'completed',
-        plan: 'completed',
-        db: 'completed',
-        back: 'completed',
-        front: 'completed',
-        test: 'completed',
-        deploy: 'running'
-      }))
-      setActiveThought('Launching backend and frontend services...')
-      return
+    if (line.includes('[LangGraph:Repair]') || line.includes('[SNIPPET SURGERY]') || line.includes('[TAIL SURGERY]')) {
+      setIsRepairing(true)
+    } else if (line.includes('[LangGraph:Launch]') || line.includes('[SUCCESS] ALL TESTS PASSED')) {
+      setIsRepairing(false)
     }
 
-    const matchedIndex = AGENTS.findIndex(a => line.includes(a.match))
+    const matchedIndex = AGENTS.findIndex(a => a.matches.some(m => line.includes(m)))
     if (matchedIndex !== -1) {
       const matched = AGENTS[matchedIndex]
-      setBgGlow(matched.color) // Change background ambient glow!
+      setBgGlow(matched.color)
+      if (!stageStartRef.current[matched.id]) {
+        stageStartRef.current[matched.id] = Date.now()
+      }
+      const prevActive = activeStageRef.current
+      if (prevActive && prevActive !== matched.id && stageStartRef.current[prevActive]) {
+        const prevSecs = Math.max(1, Math.round((Date.now() - stageStartRef.current[prevActive]) / 1000))
+        setStageElapsed(prev => ({ ...prev, [prevActive]: prevSecs }))
+      }
+      activeStageRef.current = matched.id
+
       setAgentStates(prev => {
         const next = { ...prev }
-        for (const k in next) if (next[k] === 'running') next[k] = 'completed'
+        // Automatically mark all prior stages as completed so none ever stay stuck unlit
+        for (let i = 0; i < matchedIndex; i++) {
+          if (next[AGENTS[i].id] !== 'failed') {
+            next[AGENTS[i].id] = 'completed'
+          }
+        }
         next[matched.id] = 'running'
         return next
       })
     }
 
-    // Dynamic thought bubble updates based on log content
-    if (line.includes('AI generating')) setActiveThought(`AI is writing code...`)
-    else if (line.includes('Prisma') || line.includes('[DB]')) setActiveThought('Compiling database schema...')
-    else if (line.includes('npm install')) setActiveThought('Installing NPM dependencies...')
-    else if (line.includes('Starting backend')) setActiveThought('Starting Express backend on port 5000...')
-    else if (line.includes('Starting React frontend')) setActiveThought('Compiling production frontend bundle...')
-    else if (line.includes('Frontend is live') || line.includes('[LAUNCH]')) setActiveThought('Publishing application to production edge...')
+    // Track live sub-step label on whichever stage is active
+    const curId = matchedIndex !== -1 ? AGENTS[matchedIndex].id : activeStageRef.current
+    const setDetail = (msg) => {
+      setActiveThought(msg)
+      if (curId) setStageDetail(prev => ({ ...prev, [curId]: msg }))
+    }
+
+    if (line.includes('[LangGraph:Requirements]')) setDetail('Extracting domain entities, roles & UX requirements...')
+    else if (line.includes('[LangGraph:Planning]')) setDetail('Architecting full-stack blueprint & layout system...')
+    else if (line.includes('[LangGraph:Database]') || line.includes('Prisma') || line.includes('[DB]')) setDetail('Synthesizing relational Prisma schema & syncing DB...')
+    else if (line.includes('[LangGraph:Backend]')) setDetail('Generating Express controllers, routes & RBAC auth...')
+    else if (line.includes('[LangGraph:Frontend]')) setDetail('Designing React UI, theme tokens & adaptive layout...')
+    else if (line.includes('[LangGraph:Repair]') || line.includes('[SNIPPET SURGERY]')) setDetail('Self-healing detected issue via surgical AI patch...')
+    else if (line.includes('[Phase 1]')) setDetail('Running static AST, CommonJS & Lucide icon checks...')
+    else if (line.includes('[Phase 2]') || line.includes('Building frontend')) setDetail('Validating npm dependencies, Prisma & Vite build...')
+    else if (line.includes('[Phase 3]')) setDetail('Executing live HTTP CRUD tests across all entities...')
+    else if (line.includes('AI generating')) {
+      const m = line.match(/AI generating ([A-Za-z0-9_./-]+)/)
+      setDetail(m ? `Synthesizing ${m[1]}...` : 'AI is writing application code...')
+    }
+    else if (line.includes('npm install')) setDetail('Installing project packages...')
+    else if (line.includes('Starting backend')) setDetail('Booting Express API on port 5000...')
+    else if (line.includes('Starting React frontend')) setDetail('Starting Vite frontend server...')
+    else if (line.includes('[CLOUD DEPLOY]') || line.includes('[VERCEL EDGE]') || line.includes('[LAUNCH]')) setDetail('Deploying to Supabase PostgreSQL & Vercel Edge...')
     else if (line.includes('[ERROR]')) {
-      setActiveThought('Issue detected. Check pipeline logs.')
+      setDetail('Issue detected. Inspecting pipeline logs...')
       setAgentStates(prev => {
         const next = { ...prev }
         for (const k in next) if (next[k] === 'running') next[k] = 'failed'
         return next
       })
-      setBgGlow('rgba(239, 68, 68, 0.15)') // Red glow on error
+      setBgGlow('rgba(239, 68, 68, 0.15)')
     }
     else if (line.includes('[DONE] Pipeline Complete')) {
-      setAgentStates(prev => ({ ...prev, deploy: 'completed' }))
+      setIsRepairing(false)
+      setAgentStates({
+        req: 'completed', plan: 'completed', db: 'completed',
+        back: 'completed', front: 'completed', test: 'completed', deploy: 'completed'
+      })
     }
   }, [])
 
-  // Calculate active index for the traveling particle
+  // Calculate active & completed progress for the interactive pipeline track
   const activeAgentIndex = AGENTS.findIndex(a => agentStates[a.id] === 'running')
-  const particleProgress = activeAgentIndex >= 0 ? (activeAgentIndex / (AGENTS.length - 1)) * 100 : (isDone ? 100 : 0)
+  const completedCount = AGENTS.filter(a => agentStates[a.id] === 'completed').length
+  const progressPct = isDone
+    ? 100
+    : activeAgentIndex >= 0
+    ? (activeAgentIndex / (AGENTS.length - 1)) * 100
+    : completedCount > 0
+    ? ((completedCount - 1) / (AGENTS.length - 1)) * 100
+    : 0
+  const selectedAgent = AGENTS.find(a => a.id === selectedStageId) || (activeAgentIndex >= 0 ? AGENTS[activeAgentIndex] : null)
 
   return (
     <div className="min-h-screen bg-[#050508] text-white flex flex-col font-['Inter'] selection:bg-indigo-500/30 overflow-x-hidden relative transition-colors duration-1000">
@@ -427,73 +584,194 @@ export default function App() {
               className="w-full mt-10 flex flex-col gap-10"
             >
               
-              {/* 2. Active Thought Bubble */}
-              <motion.div 
-                key={activeThought}
-                initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }}
-                className="flex justify-center"
-              >
-                <div className="bg-white/5 border border-white/10 backdrop-blur-md px-6 py-2.5 rounded-full flex items-center gap-3 shadow-xl">
-                  <Cpu size={16} className="text-indigo-400 animate-pulse" />
+              {/* 2. Active Thought Bubble + Live Progress Pill */}
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <motion.div 
+                  key={activeThought}
+                  initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }}
+                  className="bg-white/5 border border-white/10 backdrop-blur-md px-6 py-2.5 rounded-full flex items-center gap-3 shadow-xl"
+                >
+                  {isRepairing ? (
+                    <Wrench size={15} className="text-amber-400 animate-spin" />
+                  ) : isRunning ? (
+                    <Loader2 size={15} className="text-indigo-400 animate-spin" />
+                  ) : (
+                    <Cpu size={15} className="text-emerald-400" />
+                  )}
                   <span className="text-sm font-medium text-slate-200">{activeThought}</span>
-                </div>
-              </motion.div>
+                </motion.div>
+                {isRunning && (
+                  <div className="bg-white/[0.04] border border-white/10 px-3.5 py-2 rounded-full text-xs font-mono text-slate-300 flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                    <span>Stage {Math.min(AGENTS.length, Math.max(1, activeAgentIndex + 1))}/{AGENTS.length}</span>
+                    <span className="text-slate-600">·</span>
+                    <span>{totalElapsed}s</span>
+                  </div>
+                )}
+              </div>
 
-              {/* Horizontal Node Graph */}
-              <div className="relative w-full px-8 pt-4 pb-8">
-                {/* Connecting Track */}
-                <div className="absolute top-1/2 left-12 right-12 h-1 bg-white/5 -translate-y-1/2 rounded-full overflow-hidden">
-                  {/* 3. Traveling Light Beam */}
-                  <motion.div 
-                    className="h-full bg-gradient-to-r from-transparent via-indigo-500 to-transparent w-32 relative -left-32"
-                    animate={{ left: `${particleProgress}%` }}
-                    transition={{ type: 'spring', damping: 20, stiffness: 50 }}
-                  />
-                </div>
-                
-                {/* Nodes */}
-                <div className="relative flex justify-between">
-                  {AGENTS.map((agent) => {
-                    const state = agentStates[agent.id] || 'waiting'
-                    const Icon = agent.icon
-                    const isRunning = state === 'running'
-                    const isDone = state === 'completed'
-                    const isFailed = state === 'failed'
+              {/* Interactive Animated Horizontal Node Graph */}
+              <div className="relative w-full px-4 sm:px-8 pt-6 pb-4 bg-white/[0.02] border border-white/[0.06] rounded-3xl backdrop-blur-md shadow-2xl">
+                <div className="relative">
+                  {/* Base Track */}
+                  <div className="absolute top-7 left-10 right-10 h-1.5 bg-white/[0.06] rounded-full overflow-hidden">
+                    {/* Smooth Filled Progress Bar */}
+                    <motion.div
+                      className="h-full rounded-full bg-gradient-to-r from-blue-500 via-indigo-500 via-pink-500 to-emerald-400 relative"
+                      initial={{ width: '0%' }}
+                      animate={{ width: `${progressPct}%` }}
+                      transition={{ type: 'spring', damping: 24, stiffness: 90 }}
+                    >
+                      {/* Continuous Shimmering Energy Pulse */}
+                      {isRunning && (
+                        <motion.div
+                          className="absolute inset-y-0 w-24 bg-gradient-to-r from-transparent via-white/80 to-transparent"
+                          animate={{ x: ['-100%', '450%'] }}
+                          transition={{ repeat: Infinity, duration: 1.4, ease: 'linear' }}
+                        />
+                      )}
+                    </motion.div>
+                  </div>
 
-                    let nodeColor = 'bg-[#151520] border-white/10 text-slate-500' 
-                    let iconColor = 'text-slate-600'
-                    
-                    if (isRunning) {
-                      nodeColor = `bg-[#151520] border-indigo-500 text-white shadow-[0_0_30px_rgba(99,102,241,0.4)]`
-                      iconColor = 'text-indigo-400'
-                    } else if (isDone) {
-                      nodeColor = `bg-indigo-500/20 border-indigo-500/50 text-indigo-100`
-                      iconColor = 'text-indigo-400'
-                    } else if (isFailed) {
-                      nodeColor = `bg-red-500/20 border-red-500 text-red-100 shadow-[0_0_30px_rgba(239,68,68,0.4)]`
-                      iconColor = 'text-red-400'
-                    }
+                  {/* Interactive Stage Nodes */}
+                  <div className="relative flex justify-between items-start">
+                    {AGENTS.map((agent, idx) => {
+                      const state = agentStates[agent.id] || 'waiting'
+                      const Icon = agent.icon
+                      const nodeRunning = state === 'running'
+                      const nodeDone = state === 'completed'
+                      const nodeFailed = state === 'failed'
+                      const isSelected = selectedAgent?.id === agent.id
+                      const secs = stageElapsed[agent.id]
 
-                    return (
-                      <div key={agent.id} className="flex flex-col items-center gap-4 z-10 w-24">
-                        <motion.div 
-                          animate={{ scale: isRunning ? 1.1 : 1 }}
-                          className="relative"
+                      let nodeColor = 'bg-[#11111a] border-white/10 text-slate-500 hover:border-white/25'
+                      let iconColor = 'text-slate-500'
+
+                      if (nodeRunning) {
+                        nodeColor = `bg-[#141425] ${agent.ring} text-white ${agent.glow}`
+                        iconColor = agent.text
+                      } else if (nodeDone) {
+                        nodeColor = 'bg-emerald-500/15 border-emerald-400/60 text-emerald-100 shadow-[0_0_20px_rgba(16,185,129,0.22)]'
+                        iconColor = 'text-emerald-300'
+                      } else if (nodeFailed) {
+                        nodeColor = 'bg-red-500/20 border-red-500 text-red-100 shadow-[0_0_28px_rgba(239,68,68,0.45)]'
+                        iconColor = 'text-red-400'
+                      }
+
+                      return (
+                        <button
+                          key={agent.id}
+                          type="button"
+                          onClick={() => setSelectedStageId(agent.id)}
+                          className="group flex flex-col items-center gap-2.5 z-10 w-24 sm:w-28 focus:outline-none cursor-pointer"
                         >
-                          {isRunning && <span className="absolute inset-0 rounded-full border border-indigo-500 animate-ping opacity-75"></span>}
-                          <div className={`w-14 h-14 rounded-full border-2 flex items-center justify-center transition-all duration-500 backdrop-blur-md ${nodeColor}`}>
-                            <Icon size={24} className={iconColor} />
+                          <motion.div
+                            animate={{
+                              scale: nodeRunning ? [1.08, 1.15, 1.08] : isSelected ? 1.06 : 1,
+                              y: nodeRunning ? [0, -3, 0] : 0
+                            }}
+                            transition={nodeRunning ? { repeat: Infinity, duration: 2.2, ease: 'easeInOut' } : { duration: 0.25 }}
+                            className="relative"
+                          >
+                            {/* Outer Sonar Pulse Rings on Active Stage */}
+                            {nodeRunning && (
+                              <>
+                                <span
+                                  className="absolute -inset-2 rounded-full border-2 animate-ping opacity-40"
+                                  style={{ borderColor: agent.accent }}
+                                />
+                                <motion.span
+                                  className="absolute -inset-1.5 rounded-full border-2 border-dashed opacity-70"
+                                  style={{ borderColor: agent.accent }}
+                                  animate={{ rotate: 360 }}
+                                  transition={{ repeat: Infinity, duration: 6, ease: 'linear' }}
+                                />
+                              </>
+                            )}
+
+                            <div className={`w-14 h-14 rounded-full border-2 flex items-center justify-center transition-all duration-500 backdrop-blur-md ${nodeColor} ${isSelected ? 'ring-2 ring-white/25 ring-offset-2 ring-offset-[#08080f]' : ''}`}>
+                              {nodeRunning ? (
+                                <Icon size={22} className={`${iconColor} drop-shadow`} />
+                              ) : nodeDone ? (
+                                <Icon size={21} className={iconColor} />
+                              ) : (
+                                <Icon size={21} className={`${iconColor} group-hover:text-slate-300 transition-colors`} />
+                              )}
+                            </div>
+
+                            {/* Mini Status Corner Badge */}
+                            {nodeDone && (
+                              <motion.span
+                                initial={{ scale: 0 }} animate={{ scale: 1 }}
+                                className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-emerald-500 border-2 border-[#08080f] flex items-center justify-center shadow"
+                              >
+                                <Check size={11} className="text-slate-950 stroke-[3]" />
+                              </motion.span>
+                            )}
+                            {nodeRunning && (
+                              <span
+                                className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full border-2 border-[#08080f] flex items-center justify-center shadow"
+                                style={{ backgroundColor: agent.accent }}
+                              >
+                                <Loader2 size={10} className="text-slate-950 animate-spin" />
+                              </span>
+                            )}
+                          </motion.div>
+
+                          <div className="text-center space-y-1">
+                            <span className={`block text-[11px] font-bold uppercase tracking-wider transition-colors ${
+                              nodeRunning ? `${agent.text} drop-shadow` : nodeDone ? 'text-emerald-300' : nodeFailed ? 'text-red-400' : 'text-slate-500 group-hover:text-slate-300'
+                            }`}>
+                              {agent.name}
+                            </span>
+                            <span className={`inline-block text-[10px] font-mono px-2 py-0.5 rounded-full border transition-all ${
+                              nodeRunning
+                                ? `${agent.pill} animate-pulse`
+                                : nodeDone
+                                ? 'bg-emerald-500/10 text-emerald-300/90 border-emerald-500/20'
+                                : nodeFailed
+                                ? 'bg-red-500/15 text-red-300 border-red-500/30'
+                                : 'bg-transparent text-slate-600 border-transparent'
+                            }`}>
+                              {nodeRunning
+                                ? (isRepairing && agent.id === 'test' ? 'HEALING' : `LIVE${secs ? ` · ${secs}s` : ''}`)
+                                : nodeDone
+                                ? (secs ? `DONE · ${secs}s` : 'DONE')
+                                : nodeFailed
+                                ? 'FAILED'
+                                : `0${idx + 1}`}
+                            </span>
                           </div>
-                        </motion.div>
-                        <div className="text-center">
-                          <span className={`block text-[11px] font-bold uppercase tracking-wider ${isRunning ? 'text-indigo-400 drop-shadow-md' : isDone ? 'text-slate-300' : 'text-slate-500'}`}>
-                            {agent.name}
-                          </span>
-                        </div>
-                      </div>
-                    )
-                  })}
+                        </button>
+                      )
+                    })}
+                  </div>
                 </div>
+
+                {/* Interactive Stage Inspector Strip */}
+                {selectedAgent && (
+                  <motion.div
+                    key={selectedAgent.id + (stageDetail[selectedAgent.id] || '')}
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="mt-5 pt-3.5 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-xs px-2"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <span
+                        className="w-2 h-2 rounded-full"
+                        style={{ backgroundColor: agentStates[selectedAgent.id] === 'completed' ? '#10b981' : selectedAgent.accent }}
+                      />
+                      <span className="font-semibold text-white">{selectedAgent.name}</span>
+                      <span className="text-slate-500">—</span>
+                      <span className="text-slate-300">
+                        {stageDetail[selectedAgent.id] || selectedAgent.subtitle}
+                      </span>
+                    </div>
+                    <span className="text-[11px] font-mono text-slate-500">
+                      Click any stage to inspect
+                    </span>
+                  </motion.div>
+                )}
               </div>
 
               {/* Logs & Artifacts Split */}

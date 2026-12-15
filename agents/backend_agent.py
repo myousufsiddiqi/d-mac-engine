@@ -404,10 +404,13 @@ try {{ nodemailer = require('nodemailer'); }} catch (_) {{}}
 const IS_PROD = Boolean(process.env.VERCEL || process.env.NODE_ENV === 'production');
 const JWT_SECRET = process.env.JWT_SECRET || (IS_PROD ? null : 'dmac_dev_jwt_secret_change_in_prod');
 const APP_NAME = '{project_label}';
-const SHOWCASE_READ_ONLY = process.env.SHOWCASE_READ_ONLY === 'true' || (IS_PROD && process.env.SHOWCASE_READ_ONLY !== 'false');
-const PUBLIC_SIGNUP_ENABLED = !SHOWCASE_READ_ONLY && (process.env.PUBLIC_SIGNUP_ENABLED === 'true' || (!IS_PROD && process.env.PUBLIC_SIGNUP_ENABLED !== 'false'));
-const MAX_APP_USERS = Number(process.env.MAX_APP_USERS || 100);
-const MAX_ACTIVITY_LOGS = Number(process.env.MAX_ACTIVITY_LOGS || 500);
+const SHOWCASE_READ_ONLY = process.env.SHOWCASE_READ_ONLY === 'true';
+const PUBLIC_SIGNUP_ENABLED = !SHOWCASE_READ_ONLY && process.env.PUBLIC_SIGNUP_ENABLED !== 'false';
+const MAX_APP_USERS = Number(process.env.MAX_APP_USERS || 25);
+const MAX_DAILY_OTP_EMAILS = Number(process.env.MAX_DAILY_OTP_EMAILS || 30);
+const MAX_EMAIL_OTP_PER_HOUR = Number(process.env.MAX_EMAIL_OTP_PER_HOUR || 2);
+const OTP_RESEND_COOLDOWN_MS = Number(process.env.OTP_RESEND_COOLDOWN_MS || 60000);
+const MAX_ACTIVITY_LOGS = Number(process.env.MAX_ACTIVITY_LOGS || 1000);
 const otpAttempts = new Map();
 
 function requireJwtSecret() {{
@@ -547,6 +550,49 @@ exports.IS_PROD = IS_PROD;
 exports.SHOWCASE_READ_ONLY = SHOWCASE_READ_ONLY;
 exports.PUBLIC_SIGNUP_ENABLED = PUBLIC_SIGNUP_ENABLED;
 
+async function checkEmailOtpQuota(cleanEmail) {{
+    try {{
+        const now = Date.now();
+        const since24h = new Date(now - 24 * 60 * 60 * 1000);
+        const since1h = new Date(now - 60 * 60 * 1000);
+        const sinceCooldown = new Date(now - OTP_RESEND_COOLDOWN_MS);
+
+        const globalCount = await prisma.activityLog.count({{
+            where: {{ action: 'OTP_EMAIL_SENT', created_at: {{ gte: since24h }} }}
+        }});
+        if (globalCount >= MAX_DAILY_OTP_EMAILS) {{
+            return {{
+                allowed: false,
+                status: 429,
+                error: 'Daily email verification limit reached for this live demo. Please explore in Guest Mode or try again tomorrow.'
+            }};
+        }}
+
+        const recentForEmail = await prisma.activityLog.count({{
+            where: {{ action: 'OTP_EMAIL_SENT', user_email: cleanEmail, created_at: {{ gte: sinceCooldown }} }}
+        }});
+        if (recentForEmail > 0) {{
+            return {{
+                allowed: false,
+                status: 429,
+                error: 'Please wait 60 seconds before requesting another verification code.'
+            }};
+        }}
+
+        const hourlyForEmail = await prisma.activityLog.count({{
+            where: {{ action: 'OTP_EMAIL_SENT', user_email: cleanEmail, created_at: {{ gte: since1h }} }}
+        }});
+        if (hourlyForEmail >= MAX_EMAIL_OTP_PER_HOUR) {{
+            return {{
+                allowed: false,
+                status: 429,
+                error: 'Verification email limit reached for this address (max 2/hour). Please try again later.'
+            }};
+        }}
+    }} catch (_) {{}}
+    return {{ allowed: true }};
+}}
+
 exports.getAuthConfig = (req, res) => {{
     res.json({{
         publicSignupEnabled: PUBLIC_SIGNUP_ENABLED,
@@ -595,6 +641,11 @@ exports.signup = async (req, res) => {{
             return res.status(400).json({{ error: 'An account with this email already exists. Please Sign In.' }});
         }}
 
+        const otpQuota = await checkEmailOtpQuota(cleanEmail);
+        if (!otpQuota.allowed) {{
+            return res.status(otpQuota.status).json({{ error: otpQuota.error, code: 'OTP_QUOTA_EXCEEDED' }});
+        }}
+
         const mailResult = await sendVerificationEmail(cleanEmail, name.trim(), otp);
         if (mailResult.deliveryMode === 'failed') {{
             return res.status(400).json({{ error: mailResult.error || 'Could not deliver verification email.' }});
@@ -628,7 +679,7 @@ exports.signup = async (req, res) => {{
             }});
         }}
 
-        recordActivity({{ email: cleanEmail, name: name.trim(), role: matchedRole.role_key }}, 'SIGN_UP_REQUESTED', '/api/auth/signup', 'POST', 201);
+        await recordActivity({{ email: cleanEmail, name: name.trim(), role: matchedRole.role_key }}, 'OTP_EMAIL_SENT', '/api/auth/signup', 'POST', 201);
 
         res.status(201).json({{
             requiresVerification: true,
@@ -714,6 +765,11 @@ exports.resendCode = async (req, res) => {{
         if (!user) return res.status(404).json({{ error: 'Account not found' }});
         if (user.is_verified) return res.status(400).json({{ error: 'Account is already verified. Please Sign In.' }});
 
+        const otpQuota = await checkEmailOtpQuota(cleanEmail);
+        if (!otpQuota.allowed) {{
+            return res.status(otpQuota.status).json({{ error: otpQuota.error, code: 'OTP_QUOTA_EXCEEDED' }});
+        }}
+
         const otp = generateOtp();
         const expires = new Date(Date.now() + 15 * 60 * 1000);
         otpAttempts.delete(cleanEmail);
@@ -725,6 +781,7 @@ exports.resendCode = async (req, res) => {{
         if (mailResult.deliveryMode === 'failed') {{
             return res.status(400).json({{ error: mailResult.error || 'Could not deliver verification email.' }});
         }}
+        await recordActivity({{ email: cleanEmail, name: user.name, role: user.role }}, 'OTP_EMAIL_SENT', '/api/auth/resend-code', 'POST', 200);
         res.json({{
             sent: true,
             email: cleanEmail,
@@ -763,6 +820,10 @@ exports.login = async (req, res) => {{
             if (!PUBLIC_SIGNUP_ENABLED) {{
                 return res.status(403).json({{ error: 'Account not verified.' }});
             }}
+            const otpQuota = await checkEmailOtpQuota(cleanEmail);
+            if (!otpQuota.allowed) {{
+                return res.status(otpQuota.status).json({{ error: otpQuota.error, code: 'OTP_QUOTA_EXCEEDED' }});
+            }}
             const otp = generateOtp();
             const expires = new Date(Date.now() + 15 * 60 * 1000);
             await prisma.appUser.update({{
@@ -770,6 +831,7 @@ exports.login = async (req, res) => {{
                 data: {{ verification_code: otp, verification_expires: expires }}
             }});
             const mailResult = await sendVerificationEmail(cleanEmail, user.name, otp);
+            await recordActivity({{ email: cleanEmail, name: user.name, role: user.role }}, 'OTP_EMAIL_SENT', '/api/auth/login', 'POST', 403);
             return res.status(403).json({{
                 error: 'Email not verified yet. Enter the 6-digit code sent to your email.',
                 requiresVerification: true,
@@ -856,7 +918,42 @@ let helmet = null;
 try { helmet = require('helmet'); } catch (_) {}
 
 const JWT_SECRET = process.env.JWT_SECRET || (IS_PROD ? null : 'dmac_dev_jwt_secret_change_in_prod');
-const MAX_TABLE_ROWS = Number(process.env.MAX_TABLE_ROWS || 200);
+const MAX_TABLE_ROWS = Number(process.env.MAX_TABLE_ROWS || 30);
+const MAX_USER_CREATES_PER_DAY = Number(process.env.MAX_USER_CREATES_PER_DAY || 5);
+const MAX_USER_UPDATES_PER_DAY = Number(process.env.MAX_USER_UPDATES_PER_DAY || 10);
+const MAX_FIELD_LENGTH = Number(process.env.MAX_FIELD_LENGTH || 1000);
+
+function sanitizeString(val, isUrlField = false) {
+    let clean = String(val)
+        .replace(/<script\\b[^<]*(?:(?!<\\/script>)<[^<]*)*<\\/script>/gi, '')
+        .replace(/<style\\b[^<]*(?:(?!<\\/style>)<[^<]*)*<\\/style>/gi, '')
+        .replace(/<[^>]+>/g, '')
+        .trim();
+    const limit = isUrlField ? Math.max(MAX_FIELD_LENGTH, 2000) : MAX_FIELD_LENGTH;
+    if (clean.length > limit) clean = clean.slice(0, limit);
+    return clean;
+}
+
+function sanitizePayload(obj, depth = 0) {
+    if (depth > 5 || obj === null || obj === undefined) return obj;
+    if (typeof obj === 'string') return sanitizeString(obj, /^https?:\\/\\//i.test(obj.trim()));
+    if (Array.isArray(obj)) return obj.slice(0, 50).map((item) => sanitizePayload(item, depth + 1));
+    if (typeof obj === 'object') {
+        const out = {};
+        for (const [k, v] of Object.entries(obj)) {
+            if (/password/i.test(k)) {
+                out[k] = v;
+            } else if (typeof v === 'string') {
+                const isUrl = /url|image|avatar|photo|cover|link/i.test(k) || /^https?:\\/\\//i.test(v.trim());
+                out[k] = sanitizeString(v, isUrl);
+            } else {
+                out[k] = sanitizePayload(v, depth + 1);
+            }
+        }
+        return out;
+    }
+    return obj;
+}
 
 // In-memory sliding-window IP rate limiter
 const rateBuckets = new Map();
@@ -992,10 +1089,13 @@ exports.enforceRBAC = async (req, res, next) => {
         });
     }
 
-    // Write rate limiter & row cap (bypassed for Super User)
+    // Write rate limiter & XSS payload sanitizer (bypassed for Super User)
     if (!isSuperUser) {
         exports.writeRateLimiter(req, res, () => {});
         if (res.headersSent) return;
+        if (req.body && typeof req.body === 'object') {
+            req.body = sanitizePayload(req.body);
+        }
     }
 
     if (method === 'POST') {
@@ -1007,6 +1107,17 @@ exports.enforceRBAC = async (req, res, next) => {
         }
         if (!isSuperUser) {
             try {
+                const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
+                const userCreates = await prisma.activityLog.count({
+                    where: { action: 'DEMO_WRITE_CREATE', user_email: user.email || 'guest', created_at: { gte: since24h } }
+                });
+                if (userCreates >= MAX_USER_CREATES_PER_DAY) {
+                    return res.status(429).json({
+                        error: `Daily add limit reached (max ${MAX_USER_CREATES_PER_DAY} creations per account per day).`,
+                        code: 'USER_CREATE_CAP_REACHED'
+                    });
+                }
+
                 const seg = String(req.path || '').split('/').filter(Boolean)[0] || '';
                 const normalized = seg.replace(/s$/, '').toLowerCase();
                 const modelKey = Object.keys(prisma).find(
@@ -1016,20 +1127,46 @@ exports.enforceRBAC = async (req, res, next) => {
                     const rowCount = await prisma[modelKey].count();
                     if (rowCount >= MAX_TABLE_ROWS) {
                         return res.status(429).json({
-                            error: 'Database showcase storage limit reached for this table.',
+                            error: `Live demo storage limit reached (${MAX_TABLE_ROWS} records max for this section).`,
                             code: 'ROW_CAP_REACHED'
                         });
                     }
                 }
             } catch (_) {}
+            res.on('finish', () => {
+                if (res.statusCode >= 200 && res.statusCode < 400) {
+                    recordActivity(user, 'DEMO_WRITE_CREATE', req.path, 'POST', res.statusCode);
+                }
+            });
         }
     }
 
-    if ((method === 'PUT' || method === 'PATCH') && !perms.can_update && !isSuperUser) {
-        return res.status(403).json({
-            error: 'Editing records is disabled for security reasons.',
-            code: 'SHOWCASE_READ_ONLY'
-        });
+    if (method === 'PUT' || method === 'PATCH') {
+        if (!perms.can_update && !isSuperUser) {
+            return res.status(403).json({
+                error: 'Editing records is disabled for your current role.',
+                code: 'SHOWCASE_READ_ONLY'
+            });
+        }
+        if (!isSuperUser) {
+            try {
+                const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
+                const userUpdates = await prisma.activityLog.count({
+                    where: { action: 'DEMO_WRITE_UPDATE', user_email: user.email || 'guest', created_at: { gte: since24h } }
+                });
+                if (userUpdates >= MAX_USER_UPDATES_PER_DAY) {
+                    return res.status(429).json({
+                        error: `Daily edit limit reached (max ${MAX_USER_UPDATES_PER_DAY} edits per account per day).`,
+                        code: 'USER_UPDATE_CAP_REACHED'
+                    });
+                }
+            } catch (_) {}
+            res.on('finish', () => {
+                if (res.statusCode >= 200 && res.statusCode < 400) {
+                    recordActivity(user, 'DEMO_WRITE_UPDATE', req.path, method, res.statusCode);
+                }
+            });
+        }
     }
 
     if (method === 'DELETE' && !perms.can_delete && !isSuperUser) {

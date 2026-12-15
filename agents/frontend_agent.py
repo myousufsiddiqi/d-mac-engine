@@ -98,7 +98,11 @@ class FrontendAgent:
         return code
 
     def _sanitize_lucide_imports(self, code: str) -> str:
-        """Replace non-existent Lucide icons and auto-import any undefined PascalCase JSX icon/component tags."""
+        """Replace non-existent Lucide icons, upgrade legacy Heroicons v1 imports to v2, and auto-import undefined JSX tags."""
+        # Auto-upgrade legacy Heroicons v1 paths (@heroicons/react/solid|outline) to v2 (@heroicons/react/24/solid|outline)
+        code = re.sub(r"(['\"])@heroicons/react/(solid|outline)(['\"])", r"\1@heroicons/react/24/\2\3", code)
+        code = re.sub(r"(['\"])@heroicons/react/(solid|outline)/([^'\"]+)(['\"])", r"\1@heroicons/react/24/\2/\3\4", code)
+
         valid_icons_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "utils", "valid_lucide_icons.json")
         valid_set = set()
         if os.path.exists(valid_icons_path):
@@ -400,9 +404,12 @@ const API = axios.create({
   headers: { 'Content-Type': 'application/json' }
 });
 
-// Automatically attach JWT Bearer token on every Axios request
+// Automatically normalize missing /api prefix and attach JWT Bearer token on every Axios request
 API.interceptors.request.use((config) => {
   try {
+    if (typeof config.url === 'string' && config.url.startsWith('/') && !config.url.startsWith('/api/') && config.url !== '/api' && !config.url.startsWith('/health')) {
+      config.url = '/api' + config.url;
+    }
     const token = localStorage.getItem('token');
     if (token) {
       config.headers = config.headers || {};
@@ -412,9 +419,14 @@ API.interceptors.request.use((config) => {
   return config;
 });
 
-// Broadcast RBAC 403 permission denials so App.jsx displays a clear toast
+// Broadcast RBAC 403 permission denials and guard against HTML SPA fallback strings breaking .map()
 API.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    if (typeof response.data === 'string' && response.data.trim().startsWith('<!')) {
+      return Promise.reject(new Error('Unexpected HTML response from API endpoint'));
+    }
+    return response;
+  },
   (error) => {
     try {
       if (error?.response?.status === 403 && error?.response?.data?.error && !error?.response?.data?.requiresVerification) {
