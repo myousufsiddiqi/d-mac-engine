@@ -1,142 +1,442 @@
-# D-MAC Engine
+# D-MAC Engine — AI-Powered Full-Stack Application Generator
 
 [![CI](https://github.com/myousufsiddiqi/d-mac-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/myousufsiddiqi/d-mac-engine/actions/workflows/ci.yml)
-[![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](.github/workflows/ci.yml)
-[![MIT License](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
+[![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![LangGraph](https://img.shields.io/badge/LangGraph-Orchestration-6366F1)](https://github.com/langchain-ai/langgraph)
+[![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=white)](https://react.dev/)
+[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-D-MAC generates a full-stack web application from a plain-language description. It turns requirements into a shared plan, generates a Prisma schema, Express API and React interface, then checks whether the pieces build and work together.
+D-MAC Engine is a multi-agent application generation platform that transforms natural language requirements into full-stack web applications.
 
-**[View the engine demo](https://d-mac-engine.vercel.app/) · [Explore a generated application](https://fyp-live-showcase.vercel.app/) · [Run locally](#run-locally)**
+The system coordinates specialized AI agents to generate database schemas, backend APIs and frontend interfaces, incorporating automated testing, error recovery and deployment support.
 
-## Architecture
+Built as a Final Year Project at FAST-NUCES Karachi, D-MAC explores the intersection of applied AI, software engineering and automated quality assurance.
 
-A React dashboard sends the prompt to a Flask API and displays progress through Server-Sent Events (SSE). A LangGraph workflow coordinates nine nodes. Each stage reads the shared state and returns updates for the next stage.
+**[Live Engine Demo](https://d-mac-engine.vercel.app/)** · **[Generated Application Showcase](https://fyp-live-showcase.vercel.app/)** · **[Installation](#getting-started)**
+
+---
+
+## Key Features
+
+- **Multi-Agent Orchestration** — Coordinates specialized generation stages using LangGraph.
+- **Full-Stack Generation** — Generates React interfaces, Express APIs and Prisma database schemas.
+- **Real-Time Dashboard** — Displays generation progress using Server-Sent Events (SSE).
+- **Automated Testing** — Performs static analysis, build validation and runtime API testing.
+- **Automated Error Recovery** — Attempts to repair generated code when validation fails.
+- **Model Routing** — Selects between Gemini and Groq models according to task requirements.
+- **State Persistence** — Stores workflow checkpoints and previous repair information.
+- **Deployment Support** — Integrates with Supabase and Vercel for cloud deployment.
+
+---
+
+## System Architecture
+
+D-MAC uses a LangGraph StateGraph consisting of nine workflow nodes and seven conditional routers. The workflow maintains shared state across generation stages and supports a bounded testing and repair cycle.
 
 ```mermaid
 flowchart TD
-    A[Requirements and planning] --> B[Schema, API and React UI]
-    B -->|Test| C[Validation]
-    B -->|Skip tests| D[Launch]
-    C -->|Pass or stop retrying| D
-    C -->|Retry available| E[Repair]
-    E --> C
-    E -->|Error| F[Failed]
+    A[User Requirements] --> B[Requirements Analysis]
+    B --> C[Application Planning]
+    C --> D[Database Generation]
+    D --> E[Backend Generation]
+    E --> F[Frontend Generation]
+    F -->|Testing Enabled| G[Automated Testing]
+    F -->|Testing Disabled| I[Application Launch]
+    G -->|Repair Required| H[Code Repair]
+    H -->|Retry| G
+    G -->|Pass or No Retry Available| I
+    H -->|Repair Error| J[Failed]
 ```
 
-The diagram follows the main generation path. Each generation stage can also route directly to the failure node. The [workflow definition](orchestrator/langgraph_workflow.py) contains all seven conditional routers.
+Workflow state is persisted through SQLite checkpoints, allowing intermediate results to be stored throughout execution.
 
-**Launch and test results are separate.** The default pipeline allows two repair attempts. If a check fails and the engine cannot retry, it can still attempt to launch the app. Check `outputs/test_report.json` alongside `outputs/launch_status.json`.
+The default workflow supports up to two repair attempts. Application launch and test success are tracked separately.
 
-### How the components work together
+[View Workflow Implementation](orchestrator/langgraph_workflow.py)
+
+---
+
+## Technology Stack
+
+| Layer | Technologies |
+|---|---|
+| Programming Languages | Python 3.12, JavaScript |
+| AI Orchestration | LangGraph, Pydantic v2 |
+| LLM Providers | Google Gemini, Groq |
+| Backend | Flask, Node.js, Express.js |
+| Frontend | React 18, Vite, Tailwind CSS, Framer Motion |
+| Databases | SQLite, PostgreSQL, Supabase |
+| ORM | Prisma |
+| Memory & Retrieval | ChromaDB, SQLite Checkpointing |
+| Authentication | JWT, bcryptjs, Email OTP |
+| Testing | Pytest, HTTP Integration Testing, Playwright |
+| DevOps | Docker, GitHub Actions, Vercel |
+
+---
+
+## Technical Implementation
+
+### 1. Multi-Agent Orchestration
+
+The generation pipeline uses specialized components with clearly defined responsibilities.
 
 | Component | Responsibility |
-| --- | --- |
-| [Requirements](agents/requirement_agent.py) and [planning](agents/planner_agent.py) | Convert the prompt into structured requirements and a blueprint shared by the generators. |
-| [Pydantic schemas](schemas/) | Validate structured data such as entity definitions and API contracts. Normalize field types for Prisma. |
-| [Database](agents/database_agent.py) and [backend](agents/backend_agent.py) | Generate the Prisma schema, Express routes, controllers and authentication middleware. Local generation uses SQLite. The cloud deployment path targets PostgreSQL on Supabase. |
-| [Frontend](agents/frontend_agent.py) and [layouts](agents/ux_layout.py) | Generate React pages and navigation from the plan, check icon imports and clean up invalid JSX before building. |
-| [Model routing](utils/model_router.py) and [AI client](utils/ai_client.py) | Select Gemini or Groq models by task. An in-memory cache reuses matching requests during a run. |
-| [Orchestration](orchestrator/pipeline.py) | Initialize the workspace, run the graph and start the generated services. SQLite checkpoints preserve workflow state in `outputs/checkpoints.sqlite`. |
+|---|---|
+| Requirements Agent | Converts natural language input into structured requirements. |
+| Planning Agent | Generates an application blueprint and architectural specifications. |
+| Database Agent | Generates Prisma schemas and database relationships. |
+| Backend Agent | Generates Express controllers, routes and authentication middleware. |
+| Frontend Agent | Generates React components, pages and application layouts. |
+| Testing Agent | Performs static, build and runtime validation. |
+| Repair Node | Coordinates corrective actions for detected errors. |
+| Launch Node | Starts generated application services. |
+| Failure Node | Handles unsuccessful workflow execution. |
 
-### Two levels of repair
+Pydantic schemas validate structured data exchanged between stages, including application blueprints and API contracts.
 
-The [frontend generator](agents/frontend_agent.py) can repair a component before the full application reaches testing. It can patch the lines around a reported error, complete a truncated file using its final 35 lines, or regenerate the component when a smaller edit fails.
+### 2. Model Routing & Prompt Caching
 
-The workflow can also retry after application-level checks. The [repair memory](utils/repair_memory.py) uses ChromaDB to retrieve previous error traces and suggested fixes. A retrieved fix still needs to pass the next test run.
+The AI client supports multiple model providers and configurable model tiers.
 
-### Generated application features
+- Google Gemini for selected planning and frontend generation tasks.
+- Groq-hosted models for code generation and refinement.
+- Task-based model selection and fallback handling.
+- SHA-256-based prompt caching to reuse identical requests within a session.
+- Configurable token limits for individual generation tasks.
 
-The backend templates include password hashing with bcryptjs, JWT sessions, role-based access checks and email verification. Email delivery requires SMTP configuration. The templates also support origin restrictions, request limits and a read-only showcase mode.
+[AI Client](utils/ai_client.py) · [Model Router](utils/model_router.py)
 
-Review the generated permissions for each role before sharing a deployment. For example, check that a guest cannot modify a record and that a rejected update leaves the original record unchanged.
+### 3. Frontend Generation & Error Recovery
 
-## Testing and results
+The frontend generator supports multiple application layouts and automated JSX validation.
 
-The [testing agent](agents/testing_agent.py) checks generated code in three phases.
+A three-tier repair strategy handles selected generation errors.
 
-1. **Static checks** inspect controllers, routes, Prisma models, package files and frontend source for structural problems.
-2. **Build checks** install dependencies, generate the Prisma client, apply the schema and build the Vite frontend.
-3. **Runtime checks** start the Express server, check its health endpoint and exercise six operations per entity. The sequence lists records, creates one, fetches it by ID, updates it, lists records again and deletes it.
+| Tier | Strategy |
+|---|---|
+| 1 | Repair the affected code block surrounding a reported error. |
+| 2 | Complete truncated components using the final portion of the source file. |
+| 3 | Regenerate the complete component when smaller repairs fail. |
 
-| Evidence | Result | Scope |
-| --- | --- | --- |
-| [Python tests](tests/) | 26 test functions across four files | The [CI workflow](.github/workflows/ci.yml) runs pytest on Python 3.12. It covers engine behavior such as schema validation, routing and checkpoints. |
-| Replate Hub showcase | 72 of 72 HTTP checks reported as passing | One generated app with 12 entities and six checks per entity. |
-| [Blog benchmark](evaluation/reports/summary.csv) | 66.65 seconds, 75% entity coverage, DeepEval error | One recorded prompt from the [benchmark dataset](evaluation/dataset.py). |
+Additional frontend processing includes:
 
-The blog run illustrates a limitation of the [benchmark runner](evaluation/benchmark_runner.py). It sets `final_success` from static checks alone. The blog example passed those checks even though entity coverage was incomplete and the separate model evaluation returned an error.
+- JSX syntax cleanup.
+- Lucide React icon import validation.
+- Dynamic navigation and layout generation.
+- API integration with generated backend services.
 
-## Run locally
+[Frontend Implementation](agents/frontend_agent.py)
+
+### 4. Automated Testing Pipeline
+
+Generated applications undergo three phases of verification when testing is enabled.
+
+#### Phase 1 — Static Analysis
+
+- Controller and route validation.
+- Prisma schema inspection.
+- Package configuration checks.
+- JSX syntax and import validation.
+- Detection of incomplete generated files.
+
+#### Phase 2 — Build Validation
+
+- Dependency installation.
+- Prisma client generation.
+- Database schema synchronization.
+- Vite production build.
+- Selected Docker-based build execution.
+
+#### Phase 3 — Runtime API Testing
+
+The testing agent starts the generated Express server and performs HTTP checks against generated entities.
+
+| Operation | HTTP Method |
+|---|---|
+| Retrieve all records | GET |
+| Create a record | POST |
+| Retrieve a record by ID | GET |
+| Update a record | PUT |
+| Verify updated collection | GET |
+| Delete a record | DELETE |
+
+The workflow can use recorded failures to trigger automated repair attempts.
+
+[Testing Agent](agents/testing_agent.py)
+
+### 5. Repair Memory
+
+D-MAC uses ChromaDB to store and retrieve previous error traces and suggested fixes.
+
+This allows the repair workflow to reference previously encountered problems during subsequent generation attempts.
+
+Retrieved solutions remain subject to validation.
+
+[Repair Memory Implementation](utils/repair_memory.py)
+
+### 6. Authentication & Application Features
+
+Generated backend templates support:
+
+- User registration and authentication.
+- Password hashing using bcryptjs.
+- JWT-based sessions.
+- Role-based access control (RBAC).
+- Email OTP verification with SMTP configuration.
+- Configurable CORS policies.
+- Request rate limiting.
+- Read-only showcase mode.
+
+Generated applications should undergo additional security and functional reviews before production deployment.
+
+---
+
+## Testing & Benchmark Results
+
+### Recorded Results
+
+| Verification Layer | Result | Scope |
+|---|---|---|
+| Python Test Suite | 26 test functions | Schema validation, workflow routing, checkpoints and utility testing |
+| Runtime CRUD Testing | 72/72 checks passed | Recorded Replate Hub showcase with 12 entities |
+| Benchmark Execution | 66.65 seconds | Single blog application benchmark |
+| Entity Coverage | 75% | Recorded blog benchmark |
+| Continuous Integration | GitHub Actions | Automated Python test execution |
+
+### Test Coverage
+
+The Python test suite covers:
+
+- Pydantic schema validation.
+- LangGraph workflow routing.
+- SQLite checkpointing.
+- Model routing and prompt caching.
+- Repair memory.
+- Frontend sanitization.
+- Structural application checks.
+
+### Benchmark Scope
+
+The evaluation directory contains a multi-domain benchmark dataset, deterministic structural checks and an optional LLM-based evaluation component.
+
+The current recorded benchmark covers one application prompt. Structural checks passed, while entity coverage remained incomplete and the DeepEval evaluation returned an error.
+
+The recorded showcase results represent a specific generated application and do not guarantee identical results for every generation.
+
+[View Test Suite](tests/) · [Benchmark Implementation](evaluation/) · [Benchmark Results](evaluation/reports/summary.csv)
+
+---
+
+## Project Structure
+
+```text
+d-mac-engine/
+├── .github/
+│   └── workflows/
+│       └── ci.yml             # Automated Python testing
+├── agents/                    # Application generation components
+│   ├── requirement_agent.py
+│   ├── planner_agent.py
+│   ├── database_agent.py
+│   ├── backend_agent.py
+│   ├── frontend_agent.py
+│   ├── testing_agent.py
+│   ├── deployment_agent.py
+│   └── ux_layout.py
+├── orchestrator/              # Workflow coordination
+│   ├── langgraph_workflow.py
+│   └── pipeline.py
+├── schemas/                   # Pydantic data contracts
+├── utils/                     # Model routing, memory and deployment
+├── dashboard/                 # React-based operator dashboard
+├── tests/                     # Python test suite
+├── evaluation/                # Benchmarking and evaluation
+├── server.py                  # Flask API and SSE server
+├── main.py                    # Command-line entry point
+├── requirements.txt           # Python dependencies
+├── pytest.ini                 # Pytest configuration
+├── vercel.json                # Deployment configuration
+├── .env.example               # Environment variable template
+└── LICENSE
+```
+
+---
+
+## Getting Started
+
+### Prerequisites
+
+- Python 3.12
+- Node.js and npm
+- Google Gemini API key
+- Groq API key
+- Docker for supported sandboxed build operations
 
 > [!WARNING]
-> Use a disposable workspace and database. New runs clear earlier generated files and reports, and may stop processes on ports 3000 and 5000. Prisma checks can reset the database. The launch path can also attempt a Git push and a cloud database reset. Use the source ZIP below to keep the trial outside a Git checkout.
+> Run the engine in an isolated development environment with disposable data. Generation can overwrite previous output, reset databases, stop processes on ports 3000 and 5000, and execute generated code. The deployment workflow can also attempt Git pushes when a repository is configured.
 
-### 1. Prepare a clean workspace
+### 1. Download the Repository
 
-Download the [source ZIP](https://github.com/myousufsiddiqi/d-mac-engine/archive/refs/heads/main.zip) and extract it into a new folder outside any Git repository. Open a terminal in the folder containing `server.py`.
+[Download Source Code](https://github.com/myousufsiddiqi/d-mac-engine/archive/refs/heads/main.zip)
 
-Use Python 3.12, Node.js with npm and npx, and an isolated environment where generated code can run. Keep ports 3000, 5000, 5001 and 5173 available. Leave `cloud_deployment_config.json` absent for a local trial.
+Extract the ZIP into a separate development directory outside an existing Git repository.
+
+Open a terminal in the project root.
+
+### 2. Create a Python Virtual Environment
 
 ```bash
 python -m venv venv
 ```
 
-Activate the environment with the command for your shell.
+**Windows (PowerShell)**
 
-| Shell | Command |
-| --- | --- |
-| Windows PowerShell | `.\venv\Scripts\Activate.ps1` |
-| macOS or Linux | `source venv/bin/activate` |
+```powershell
+.\venv\Scripts\Activate.ps1
+```
 
-Install the Python dependencies and run the engine tests.
+**Linux / macOS**
+
+```bash
+source venv/bin/activate
+```
+
+### 3. Install Python Dependencies
 
 ```bash
 python -m pip install -r requirements.txt
+```
+
+### 4. Configure Environment Variables
+
+Create a `.env` file using `.env.example` as the template.
+
+```env
+GEMINI_API_KEY=your_gemini_api_key
+GROQ_API_KEY=your_groq_api_key
+FLASK_PORT=5001
+```
+
+Optional configurations include model overrides, SMTP credentials and Langfuse observability.
+
+Keep API credentials private and exclude `.env` from version control.
+
+### 5. Install Dashboard Dependencies
+
+```bash
+cd dashboard
+npm install
+cd ..
+```
+
+### 6. Run the Automated Tests
+
+```bash
 python -m pytest -v
 ```
 
-### 2. Configure model access
+### 7. Start the Application
 
-Copy [.env.example](.env.example) to `.env` in the project root. Set `GEMINI_API_KEY` and `GROQ_API_KEY` for generation. Model availability, rate limits and costs depend on your provider accounts. Prompts and code may be sent to external services, so use sample data.
-
-Keep `FLASK_PORT` at `5001` unless you also change the [Vite proxy](dashboard/vite.config.js). Optional settings cover model overrides, Langfuse tracing and SMTP delivery.
-
-### 3. Start the dashboard
-
-Start the Flask API in the activated environment.
+**Terminal 1 — Flask Server**
 
 ```bash
 python server.py
 ```
 
-Open a second terminal in the same project root.
+**Terminal 2 — React Dashboard**
 
 ```bash
 cd dashboard
-npm install
 npm run dev
 ```
 
-Open [the dashboard](http://localhost:5173), submit a prompt such as “Build a reading list with authors and reading status” and follow the progress log. The generated frontend and API use [port 3000](http://localhost:3000) and [port 5000](http://localhost:5000/health) respectively. For a terminal-only run, use `python main.py` instead of starting the dashboard and Flask server.
+### Local Services
 
-### 4. Inspect the output
+| Service | Address |
+|---|---|
+| Operator Dashboard | http://localhost:5173 |
+| Flask Orchestration API | http://localhost:5001 |
+| Generated Frontend | http://localhost:3000 |
+| Generated Backend | http://localhost:5000 |
 
-| Path | What to inspect |
-| --- | --- |
-| `outputs/blueprint.json` | Planned entities, fields and application structure |
-| `generated/backend/` | Express application, routes, controllers and Prisma schema |
-| `generated/frontend/` | React source and Vite configuration |
-| `outputs/test_report.json` | Check results and errors that may remain after repair |
-| `outputs/launch_status.json` | Service URLs and startup errors |
+Alternatively, launch the command-line interface:
 
-Copy any output you want to keep before starting another generation.
+```bash
+python main.py
+```
 
-## Deployment considerations
+---
 
-The [cloud deployment helper](utils/cloud_deployer.py) supports a Supabase database and a Git staging repository connected to Vercel. It can reset the configured database and publish newly generated files. If `generated/` has no Git metadata, the helper can fall back to the engine repository. Review the destination before running with Git credentials or cloud configuration.
+## Generated Output
 
-Docker support covers selected build commands. Other steps can run directly on the host, including dependency installation and the generated application. Review the output before connecting it to real data or exposing it publicly.
+The engine creates application files and execution reports during generation.
+
+| Path | Description |
+|---|---|
+| `generated/backend/` | Generated Express backend and Prisma schema |
+| `generated/frontend/` | Generated React application |
+| `outputs/blueprint.json` | Structured application blueprint |
+| `outputs/test_report.json` | Automated verification results |
+| `outputs/launch_status.json` | Application launch status |
+| `outputs/deployment_report.json` | Deployment execution report |
+| `outputs/checkpoints.sqlite` | Persistent workflow checkpoints |
+| `outputs/repair_memory_db/` | ChromaDB repair memory |
+
+Preserve any required generated files before starting another generation.
+
+---
+
+## Deployment
+
+D-MAC includes deployment utilities supporting:
+
+- Supabase PostgreSQL integration.
+- Prisma database synchronization.
+- Vercel frontend and backend deployment.
+- Git-based deployment workflows.
+- Generated application showcase configuration.
+
+Cloud deployment requires additional configuration through `cloud_deployment_config.json`.
+
+Review the deployment configuration before connecting cloud services. The deployment helper can reset the configured database and publish generated files to a Git repository.
+
+[Deployment Implementation](utils/cloud_deployer.py)
+
+---
+
+## Known Limitations
+
+- Generated application quality depends on prompt clarity and model responses.
+- Automated repairs cannot resolve every generation failure.
+- Model availability, rate limits and API costs depend on external providers.
+- Selected build operations can execute directly on the host machine.
+- A successful application launch does not guarantee that all automated checks passed.
+- Current benchmark results cover a limited number of application scenarios.
+- Generated applications require manual review before real-world deployment.
+
+---
+
+## Future Improvements
+
+- Expand evaluation across multiple application domains.
+- Improve API contract validation between generated components.
+- Extend automated browser-based end-to-end testing.
+- Improve error recovery and generation reliability.
+- Strengthen execution isolation and deployment controls.
+- Expand generation performance and token usage monitoring.
+
+---
+
+## Author
+
+**Muhammad Yousuf Siddiqi**
+
+BS Computer Science — FAST-NUCES Karachi
+
+[GitHub](https://github.com/myousufsiddiqi) · [LinkedIn](https://www.linkedin.com/in/muhammad-yousuf-siddiqi-b81416296/) · [Portfolio](https://myousufsiddiqi.vercel.app/)
+
+---
 
 ## License
 
-Released under the [MIT License](LICENSE).
+This project is released under the [MIT License](LICENSE).
