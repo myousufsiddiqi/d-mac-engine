@@ -12,7 +12,7 @@ The system coordinates specialized AI agents to generate database schemas, backe
 
 Built as a Final Year Project at FAST-NUCES Karachi, D-MAC explores the intersection of applied AI, software engineering and automated quality assurance.
 
-**[Live Engine Demo](https://d-mac-engine.vercel.app/)** · **[Generated Application Showcase](https://fyp-live-showcase.vercel.app/)** · **[Installation](#getting-started)**
+**[Live Engine Demo](https://d-mac-engine.vercel.app/)** ·  **[Installation](#getting-started)**
 
 ---
 
